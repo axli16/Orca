@@ -1,0 +1,139 @@
+package vaultgit
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func setup(t *testing.T) (origin, a, b string) {
+	t.Helper()
+	root := t.TempDir()
+	origin = filepath.Join(root, "origin.git")
+	git(t, root, "init", "--bare", "-b", "main", origin)
+	clone := func(name string) string {
+		d := filepath.Join(root, name)
+		git(t, root, "clone", "-c", "core.autocrlf=false", origin, d)
+		git(t, d, "config", "user.name", name)
+		git(t, d, "config", "user.email", name+"@example.com")
+		git(t, d, "config", "core.autocrlf", "false")
+		return d
+	}
+	a = clone("a")
+	git(t, a, "checkout", "-B", "main")
+	write(t, filepath.Join(a, "10_Projects/Orca/Tasks.md"), "line\n")
+	write(t, filepath.Join(a, "other.md"), "x\n")
+	git(t, a, "add", "-A")
+	git(t, a, "commit", "-m", "init")
+	git(t, a, "push", "origin", "main")
+	b = clone("b")
+	return
+}
+
+func write(t *testing.T, p, s string) {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFlushCommitsAndPushes(t *testing.T) {
+	_, a, b := setup(t)
+	var sts []Status
+	s := New(a, time.Hour, func(st Status) { sts = append(sts, st) })
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from A\n")
+	write(t, filepath.Join(a, "other.md"), "dirty, must not be committed\n")
+	s.Changed(tf) // absolute path
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	git(t, b, "pull")
+	got, _ := os.ReadFile(filepath.Join(b, "10_Projects/Orca/Tasks.md"))
+	if string(got) != "from A\n" {
+		t.Fatalf("B sees %q", got)
+	}
+	if files := git(t, b, "show", "--name-only", "--format=", "HEAD"); files != "10_Projects/Orca/Tasks.md" {
+		t.Fatalf("commit files: %q", files)
+	}
+	if len(sts) == 0 || !sts[len(sts)-1].OK {
+		t.Fatalf("statuses: %v", sts)
+	}
+}
+
+func TestConflictPausesSync(t *testing.T) {
+	origin, a, b := setup(t)
+	var mu sync.Mutex
+	var sts []Status
+	s := New(a, 20*time.Millisecond, func(st Status) { mu.Lock(); sts = append(sts, st); mu.Unlock() })
+	rel := "10_Projects/Orca/Tasks.md"
+	write(t, filepath.Join(b, rel), "from B\n")
+	git(t, b, "commit", "-am", "b")
+	git(t, b, "push", "origin", "HEAD:main")
+	before := git(t, origin, "rev-parse", "main")
+
+	write(t, filepath.Join(a, rel), "from A\n")
+	s.Changed(rel)
+	if err := s.Flush(); err == nil {
+		t.Fatal("expected conflict error")
+	}
+	mu.Lock()
+	if len(sts) == 0 || sts[len(sts)-1].OK || sts[len(sts)-1].Message == "" {
+		t.Fatalf("statuses: %v", sts)
+	}
+	n := len(sts)
+	mu.Unlock()
+	if got, _ := os.ReadFile(filepath.Join(a, rel)); string(got) != "from A\n" {
+		t.Fatalf("A file: %q", got)
+	}
+	for _, d := range []string{"rebase-merge", "rebase-apply"} {
+		if _, err := os.Stat(filepath.Join(a, ".git", d)); err == nil {
+			t.Fatalf("%s exists", d)
+		}
+	}
+	if git(t, origin, "rev-parse", "main") != before {
+		t.Fatal("origin changed")
+	}
+	s.Changed(rel)
+	time.Sleep(150 * time.Millisecond)
+	mu.Lock()
+	if len(sts) != n {
+		t.Fatal("synced while paused")
+	}
+	mu.Unlock()
+}
+
+func TestDebounce(t *testing.T) {
+	origin, a, _ := setup(t)
+	s := New(a, 50*time.Millisecond, nil)
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	for _, c := range []string{"1\n", "2\n", "3\n"} {
+		write(t, tf, c)
+		s.Changed(tf)
+		time.Sleep(10 * time.Millisecond)
+	}
+	var n string
+	for i := 0; i < 100 && n != "2"; i++ { // git is slow on Windows; poll
+		time.Sleep(50 * time.Millisecond)
+		n = git(t, origin, "rev-list", "--count", "main")
+	}
+	time.Sleep(300 * time.Millisecond) // a wrongly split debounce would add a 3rd commit
+	n = git(t, origin, "rev-list", "--count", "main")
+	if n != "2" {
+		t.Fatalf("commits on origin: %s (want init + 1)", n)
+	}
+}
