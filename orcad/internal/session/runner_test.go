@@ -187,3 +187,59 @@ func TestQueuePerProject(t *testing.T) {
 	waitState(t, r, "t2", Finished)
 	waitState(t, r, "t3", Finished)
 }
+
+func stopRunner(t *testing.T) (*Runner, map[string]string) {
+	tmp := t.TempDir()
+	gates := map[string]string{"a1": filepath.Join(tmp, "g1"), "a2": filepath.Join(tmp, "g2")}
+	r := &Runner{TranscriptDir: t.TempDir()}
+	r.Cmd = func(dir string, args []string) *exec.Cmd {
+		return helperCmd("block", "HELPER_GATE="+gates[dir])(dir, args)
+	}
+	return r, gates
+}
+
+func TestStopRunning(t *testing.T) {
+	r, gates := stopRunner(t)
+	r.Start("t1", "A", "a1", "x", Ask, nil, "m")
+	r.Start("t2", "A", "a2", "x", Ask, nil, "m")
+	if q, err := r.Stop("t1"); q || err != nil {
+		t.Fatalf("Stop = %v, %v", q, err)
+	}
+	if s := waitState(t, r, "t1", Failed); s.Result != "Stopped" || !s.IsError {
+		t.Fatalf("t1 = %+v", s)
+	}
+	waitState(t, r, "t2", Running)
+	os.WriteFile(gates["a2"], nil, 0o600)
+	waitState(t, r, "t2", Finished)
+}
+
+func TestStopQueued(t *testing.T) {
+	r, gates := stopRunner(t)
+	r.Start("t1", "A", "a1", "x", Ask, nil, "m")
+	r.Start("t2", "A", "a2", "x", Ask, nil, "m")
+	if q, err := r.Stop("t2"); !q || err != nil {
+		t.Fatalf("Stop = %v, %v", q, err)
+	}
+	if _, ok := r.Get("t2"); ok {
+		t.Fatal("t2 still present")
+	}
+	os.WriteFile(gates["a1"], nil, 0o600)
+	waitState(t, r, "t1", Finished)
+	time.Sleep(200 * time.Millisecond)
+	if _, ok := r.Get("t2"); ok {
+		t.Fatal("t2 ran")
+	}
+}
+
+func TestStopNotRunning(t *testing.T) {
+	r, gates := stopRunner(t)
+	if _, err := r.Stop("nope"); err != ErrNotRunning {
+		t.Fatalf("err = %v", err)
+	}
+	os.WriteFile(gates["a1"], nil, 0o600)
+	r.Start("t1", "A", "a1", "x", Ask, nil, "m")
+	waitState(t, r, "t1", Finished)
+	if _, err := r.Stop("t1"); err != ErrNotRunning {
+		t.Fatalf("err = %v", err)
+	}
+}

@@ -434,3 +434,51 @@ func TestFirstRunSkipsExistingLogs(t *testing.T) {
 		t.Fatalf("tasks = %+v", ts)
 	}
 }
+
+func TestStopQueuedClearsSession(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "gate")
+	e := startDaemon(t, config.Settings{}, helperCmd("block", "HELPER_GATE="+gate))
+	os.MkdirAll(filepath.Join(e.s.ReposRoot, "Orca"), 0o755)
+	writeTasks(t, e, "Orca", "## Active\n- [ ] One\n- [ ] Two\n")
+	c := dial(t, e.addr)
+	ts := c.list()
+	c.ok("task.start", map[string]any{"id": ts[0].ID, "prompt": "p", "mode": "ask"})
+	c.ok("task.start", map[string]any{"id": ts[1].ID, "prompt": "p", "mode": "ask"})
+	c.ok("task.stop", map[string]any{"id": ts[1].ID})
+	b, _ := os.ReadFile(filepath.Join(e.vault, "10_Projects", "Orca", "Tasks.md"))
+	if !strings.Contains(string(b), "orca:id="+ts[1].ID+" -->") || strings.Contains(string(b), "orca:id="+ts[1].ID+" session=") {
+		t.Fatalf("Tasks.md =\n%s", b)
+	}
+	for _, lt := range c.list() {
+		if lt.ID == ts[1].ID && lt.Session != nil {
+			t.Fatalf("session = %+v", lt.Session)
+		}
+	}
+	os.WriteFile(gate, nil, 0o644)
+	c.wait("session.updated", state(session.Finished)) // no live helper at cleanup
+}
+
+func TestStopRunning(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "gate")
+	e := startDaemon(t, config.Settings{}, helperCmd("block", "HELPER_GATE="+gate))
+	defer os.WriteFile(gate, nil, 0o644)
+	os.MkdirAll(filepath.Join(e.s.ReposRoot, "Orca"), 0o755)
+	writeTasks(t, e, "Orca", "## Active\n- [ ] Do it\n")
+	c := dial(t, e.addr)
+	id := c.list()[0].ID
+	c.ok("task.start", map[string]any{"id": id, "prompt": "p", "mode": "ask"})
+	c.wait("session.updated", state(session.Running))
+	c.ok("task.stop", map[string]any{"id": id})
+	c.wait("session.updated", state(session.Failed))
+	if ts := c.list(); ts[0].Session == nil || ts[0].Session.Result != "Stopped" {
+		t.Fatalf("listed = %+v", ts[0])
+	}
+}
+
+func TestStopUnknown(t *testing.T) {
+	e := startDaemon(t, config.Settings{}, helperCmd("ok"))
+	c := dial(t, e.addr)
+	if m := c.call("task.stop", map[string]any{"id": "nope"}); m.OK || m.Error != "not running" {
+		t.Fatalf("reply = %+v", m)
+	}
+}

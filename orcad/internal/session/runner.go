@@ -50,7 +50,12 @@ type Runner struct {
 	byTask  map[string]*Session
 	busy    map[string]bool
 	waiting map[string][]job
+	procs   map[string]*exec.Cmd
+	stopped map[string]bool
 }
+
+// ErrNotRunning means the task has no queued or live session.
+var ErrNotRunning = errors.New("not running")
 
 type job struct {
 	taskID, prompt string
@@ -83,6 +88,7 @@ func (r *Runner) Start(taskID, project, dir, prompt string, mode Mode, allowed [
 	r.mu.Lock()
 	if r.byTask == nil {
 		r.byTask, r.busy, r.waiting = map[string]*Session{}, map[string]bool{}, map[string][]job{}
+		r.procs, r.stopped = map[string]*exec.Cmd{}, map[string]bool{}
 	}
 	if old, ok := r.byTask[taskID]; ok && (old.State == Queued || old.State == Running || old.State == NeedsYou) {
 		r.mu.Unlock()
@@ -111,6 +117,35 @@ func (r *Runner) Get(taskID string) (Session, bool) {
 		return Session{}, false
 	}
 	return *s, true
+}
+
+// Stop removes a queued task (wasQueued) or kills a running one; run then marks it Failed "Stopped".
+func (r *Runner) Stop(taskID string) (wasQueued bool, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, ok := r.byTask[taskID]
+	if !ok {
+		return false, ErrNotRunning
+	}
+	switch s.State {
+	case Queued:
+		q := r.waiting[s.Project]
+		for i, j := range q {
+			if j.taskID == taskID {
+				r.waiting[s.Project] = append(q[:i:i], q[i+1:]...)
+				break
+			}
+		}
+		delete(r.byTask, taskID)
+		return true, nil
+	case Running, NeedsYou:
+		r.stopped[taskID] = true
+		if c := r.procs[taskID]; c != nil {
+			killTree(c.Process)
+		}
+		return false, nil
+	}
+	return false, ErrNotRunning
 }
 
 func (r *Runner) SetNeedsYou(taskID string, on bool) {
@@ -165,6 +200,11 @@ func lastLine(s string) string {
 func (r *Runner) run(taskID, prompt string, args []string) {
 	sawResult, failure := r.exec(taskID, prompt, args)
 	r.update(taskID, func(s *Session) {
+		if r.stopped[taskID] { // mu is held by update
+			delete(r.stopped, taskID)
+			s.State, s.IsError, s.Result = Failed, true, "Stopped"
+			return
+		}
 		if failure == "" && sawResult && !s.IsError {
 			s.State = Finished
 			return
@@ -233,6 +273,17 @@ func (r *Runner) exec(taskID, prompt string, args []string) (sawResult bool, fai
 	if err := cmd.Start(); err != nil {
 		return false, err.Error()
 	}
+	r.mu.Lock()
+	r.procs[taskID] = cmd
+	if r.stopped[taskID] { // Stop arrived before the process existed
+		killTree(cmd.Process)
+	}
+	r.mu.Unlock()
+	defer func() {
+		r.mu.Lock()
+		delete(r.procs, taskID)
+		r.mu.Unlock()
+	}()
 
 	br := bufio.NewReader(out)
 	for {

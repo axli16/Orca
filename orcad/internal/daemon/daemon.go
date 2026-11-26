@@ -327,6 +327,14 @@ func (d *daemon) handle(op string, raw json.RawMessage) (any, error) {
 		return d.prompt(a.ID)
 	case "task.start":
 		return nil, d.start(a.ID, a.Prompt, a.Mode)
+	case "task.stop":
+		wasQueued, err := d.runner.Stop(a.ID)
+		if wasQueued {
+			if serr := d.store.SetSession(a.ID, ""); serr != nil {
+				fmt.Fprintf(os.Stderr, "orcad: clear session for %s: %v\n", a.ID, serr)
+			}
+		}
+		return nil, err
 	case "task.open":
 		return nil, d.open(a.ID)
 	case "project.setFolder":

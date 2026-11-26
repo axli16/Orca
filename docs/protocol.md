@@ -35,6 +35,7 @@ Error strings a UI may want to recognize:
 | `task.start` | `task <id> already Queued` / `already Running` / `already NeedsYou` | the task already has a live session |
 | `task.open` | `no session` | the task never ran (or its folder is unknown) |
 | `task.open` | `not supported` | not on Windows |
+| `task.stop` | `not running` | the task has no queued or live session |
 | any `task.*` | `task not found` | no task with that `id` |
 
 ## Connect behavior
@@ -159,6 +160,15 @@ Args: `{id}`. Queued, running or waiting session: opens Windows Terminal with th
 ```
 {"id":7,"op":"task.open","args":{"id":"a1b2c3d4"}}
 {"id":7,"ok":true}
+```
+
+### task.stop
+
+Args: `{id}`. Queued session: the task goes back to not started and its `Tasks.md` session id is cleared; there is no `session.updated`, and the file edit raises `tasks.changed`. Running or waiting session: the process tree is killed and `session.updated` arrives with `Failed`, `IsError` true and `Result` `"Stopped"`.
+
+```
+{"id":14,"op":"task.stop","args":{"id":"a1b2c3d4"}}
+{"id":14,"ok":true}
 ```
 
 ### project.setFolder
