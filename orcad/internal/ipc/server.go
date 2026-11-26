@@ -8,9 +8,13 @@ import (
 	"io"
 	"net"
 	"sync"
+	"time"
 )
 
 const maxLine = 1 << 20
+
+// writeTimeout bounds each write so a client that stops reading is dropped, not waited on.
+var writeTimeout = 5 * time.Second
 
 type Event struct {
 	Event string `json:"event"`
@@ -38,13 +42,21 @@ type conn struct {
 }
 
 func (c *conn) write(v any) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.writeLocked(v)
+}
+
+// writeLocked requires c.mu held. A failed write closes the connection.
+func (c *conn) writeLocked(v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	_, err = c.c.Write(append(b, '\n'))
+	c.c.SetWriteDeadline(time.Now().Add(writeTimeout))
+	if _, err = c.c.Write(append(b, '\n')); err != nil {
+		c.c.Close()
+	}
 	return err
 }
 
@@ -100,7 +112,9 @@ func (s *Server) Broadcast(e Event) {
 	s.mu.Unlock()
 	for _, c := range cs {
 		if c.write(e) != nil {
-			c.c.Close()
+			s.mu.Lock()
+			delete(s.conns, c)
+			s.mu.Unlock()
 		}
 	}
 }
@@ -120,8 +134,8 @@ func (s *Server) handle(nc net.Conn) {
 	}()
 	if s.onConnect != nil {
 		for _, e := range s.onConnect() {
-			if b, err := json.Marshal(e); err == nil {
-				nc.Write(append(b, '\n'))
+			if c.writeLocked(e) != nil {
+				break
 			}
 		}
 	}
@@ -156,9 +170,7 @@ func (s *Server) dispatch(c *conn, req request) {
 		c.write(reply{ID: req.ID, Error: err.Error()})
 		return
 	}
-	if c.write(reply{ID: req.ID, OK: true, Result: res}) != nil {
-		c.c.Close()
-	}
+	c.write(reply{ID: req.ID, OK: true, Result: res})
 }
 
 // readLine returns one line without its newline; lines over maxLine are drained and flagged.

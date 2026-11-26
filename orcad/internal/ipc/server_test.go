@@ -186,3 +186,41 @@ func TestSecondListenFails(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestStuckClientDropped(t *testing.T) {
+	old := writeTimeout
+	writeTimeout = 200 * time.Millisecond
+	defer func() { writeTimeout = old }()
+	s, addr := start(t, echo, nil)
+	a, b := dial(t, addr), dial(t, addr)
+	for _, c := range []*client{a, b} {
+		fmt.Fprintln(c.c, `{"id":1,"op":"x"}`)
+		c.line(t)
+	}
+	const n = 2000
+	got := make(chan int, 1)
+	go func() {
+		cnt := 0
+		for cnt < n {
+			b.c.SetReadDeadline(time.Now().Add(10 * time.Second))
+			if _, err := b.r.ReadString('\n'); err != nil {
+				break
+			}
+			cnt++
+		}
+		got <- cnt
+	}()
+	pad := strings.Repeat("x", 1024)
+	for i := 0; i < n; i++ {
+		s.Broadcast(Event{"tasks.changed", pad})
+	}
+	if cnt := <-got; cnt != n {
+		t.Fatalf("B got %d of %d", cnt, n)
+	}
+	s.mu.Lock()
+	left := len(s.conns)
+	s.mu.Unlock()
+	if left != 1 {
+		t.Fatalf("conns = %d, want 1", left)
+	}
+}
