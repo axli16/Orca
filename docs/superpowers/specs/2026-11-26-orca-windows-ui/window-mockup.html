@@ -1,0 +1,213 @@
+<style>
+  :root { --gold:#d4af5f; --gold-rgb:212,175,95; }
+  .desk { background: radial-gradient(ellipse at 70% 20%, #1b1b26 0%, #0a0a10 55%, #050508 100%); border-radius:12px; padding:24px 18px; display:flex; flex-direction:column; align-items:center; gap:16px; min-height:250px; font-family:"Inter","Segoe UI",sans-serif; }
+  .states { display:flex; gap:24px; align-items:flex-end; }
+  .st { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:11px; letter-spacing:.04em; color:#8a8a96; }
+  .ic { position:relative; display:grid; place-items:center; }
+  .big { width:130px; height:130px; } .sm { width:56px; height:56px; }
+  .ic svg, .ic canvas { width:100%; height:100%; display:block; overflow:visible; }
+  .swim { animation: swim 2.6s ease-in-out infinite; }
+  @keyframes swim { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+  .wake { position:absolute; left:4%; right:4%; bottom:-7px; height:2px; border-radius:2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); background-size:200% 100%; animation: wake 1.4s linear infinite; }
+  @keyframes wake { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  .badge { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--gold); color:#14110a; font:700 11px/18px "Inter","Segoe UI",sans-serif; text-align:center; box-shadow:0 0 12px rgba(var(--gold-rgb),.7); }
+  .glow { animation: glow 1.8s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { filter: drop-shadow(0 0 2px rgba(var(--gold-rgb),.2)); } 50% { filter: drop-shadow(0 0 12px rgba(var(--gold-rgb),.65)); } }
+  .orb { width:100%; height:100%; border-radius:50%; position:relative; overflow:hidden; display:grid; place-items:center;
+    background: radial-gradient(circle at 32% 24%, rgba(255,255,255,.35) 0%, rgba(255,255,255,.06) 24%, rgba(24,26,40,.6) 60%, rgba(5,5,8,.9) 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 -16px 26px rgba(var(--gold-rgb),.18), 14px -2px 24px -12px rgba(var(--gold-rgb),.6), -14px 8px 24px -14px rgba(var(--gold-rgb),.45), 0 20px 36px rgba(0,0,0,.65); }
+  .orb svg { width:84% !important; height:84% !important; }
+
+  .wdesk { background: radial-gradient(ellipse at 30% 10%, #1b1b26 0%, #0a0a10 55%, #050508 100%); border-radius:12px; padding:22px; display:flex; justify-content:center; font-family:"Inter","Segoe UI",sans-serif; }
+  .win { width:330px; color:#b8b8c0; font-size:13px; line-height:1.45; position:relative; padding-top:40px; }
+  .slot { position:absolute; top:-4px; left:-10px; width:70px; height:70px; z-index:2; display:grid; place-items:center; }
+  .panel { background: rgba(20,20,28,.8); backdrop-filter: blur(20px); border-radius:18px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.7); padding:14px 16px 14px 70px; }
+  .line { position:relative; padding-left:18px; margin-left:-34px; border-left:1px solid rgba(var(--gold-rgb),.35); }
+  .it { position:relative; padding:6px 0 10px; }
+  .it::before { content:""; position:absolute; left:-23px; top:11px; width:9px; height:9px; border-radius:50%; background:#24242e; box-shadow: inset 0 0 0 1.5px #4a4a56; }
+  .it.run::before { background:var(--gold); box-shadow:0 0 10px rgba(var(--gold-rgb),.6); }
+  .it.need::before { background:var(--gold); box-shadow:0 0 0 3px rgba(var(--gold-rgb),.25), 0 0 12px rgba(var(--gold-rgb),.7); }
+  .it.done::before { background:#3a3a44; box-shadow:none; }
+  .proj { font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#6c6c78; }
+  .t { color:#e4e4ea; }
+  .mono { font-family:"Cascadia Code","Consolas",monospace; font-size:11px; color:#7c7c88; }
+  .dots { display:flex; gap:12px; font-size:11px; color:#6c6c78; margin-bottom:8px; } .dots .on { color:var(--gold); }
+  .btn { font:600 11.5px "Inter","Segoe UI",sans-serif; padding:5px 12px; border-radius:7px; border:0; }
+  .b-allow { background:var(--gold); color:#14110a; } .b-deny { background:rgba(255,255,255,.06); color:#c8c8d0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="j-body"/><path id="j-pec"/><path id="j-white"/><path id="j-saddle"/><path id="j-spec"/>
+    <radialGradient id="jg-metal" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="84">
+      <stop offset=".3" stop-color="#08080c"/><stop offset=".55" stop-color="#191922"/><stop offset=".78" stop-color="#4c4c5a"/><stop offset=".92" stop-color="#cfcfd8"/><stop offset="1" stop-color="#7a7a86"/>
+    </radialGradient>
+    <linearGradient id="jg-sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="jg-pearl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d6d6de"/><stop offset="1" stop-color="#8e8e9a"/>
+    </linearGradient>
+    <filter id="jf-rim" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>
+    <filter id="jf-drop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="9" stdDeviation="7" flood-color="#000" flood-opacity=".7"/></filter>
+    <g id="orca-jump">
+      <g filter="url(#jf-rim)" opacity=".9"><use href="#j-body" fill="#d4af5f" transform="translate(3,-2.5)"/><use href="#j-body" fill="#d4af5f" transform="translate(-3,1.5)" opacity=".55"/></g>
+      <g filter="url(#jf-drop)">
+        <use href="#j-body" fill="url(#jg-metal)"/>
+        <use href="#j-pec" fill="url(#jg-metal)"/>
+        <use href="#j-body" fill="url(#jg-sheen)"/>
+        <use href="#j-saddle" fill="#8a8a96" opacity=".5"/>
+        <use href="#j-white" fill="url(#jg-pearl)"/>
+        <use href="#j-spec" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <use href="#j-body" fill="none" stroke="rgba(212,175,95,.45)" stroke-width=".9"/>
+      </g>
+    </g>
+  </defs>
+</svg>
+
+<h2>Breaching orca: pick one</h2>
+<p class="subtitle">The orca now arches like it is mid-jump, so the icon is round. Same three finishes as before. Click one to see it in the window below.</p>
+
+<div class="cards" id="icons">
+  <div class="card" data-choice="jump-chrome" onclick="toggleSelect(this); pick(this)">
+    <div class="card-image"><div class="desk">
+      <div class="ic big src"><svg class="jv"><use href="#orca-jump"/></svg></div>
+      <div class="states">
+        <div class="st"><div class="ic sm"><svg class="jv"><use href="#orca-jump"/></svg></div>Idle</div>
+        <div class="st"><div class="ic sm"><svg class="jv swim"><use href="#orca-jump"/></svg><div class="wake"></div></div>Running</div>
+        <div class="st"><div class="ic sm glow"><svg class="jv"><use href="#orca-jump"/></svg><div class="badge">1</div></div>Needs you</div>
+      </div>
+    </div></div>
+    <div class="card-body"><h3>A. Chrome orca</h3><p>Polished gunmetal arch, pearl-white patches, gold rim light from behind.</p></div>
+  </div>
+
+  <div class="card" data-choice="jump-orb" onclick="toggleSelect(this); pick(this)">
+    <div class="card-image"><div class="desk">
+      <div class="ic big src"><div class="orb"><svg class="jv"><use href="#orca-jump"/></svg></div></div>
+      <div class="states">
+        <div class="st"><div class="ic sm"><div class="orb"><svg class="jv"><use href="#orca-jump"/></svg></div></div>Idle</div>
+        <div class="st"><div class="ic sm"><div class="orb"><svg class="jv swim"><use href="#orca-jump"/></svg></div><div class="wake"></div></div>Running</div>
+        <div class="st"><div class="ic sm glow"><div class="orb"><svg class="jv"><use href="#orca-jump"/></svg></div><div class="badge">1</div></div>Needs you</div>
+      </div>
+    </div></div>
+    <div class="card-body"><h3>B. Orca in a glass orb</h3><p>The arching orca inside a dark glass bubble: a full sphere.</p></div>
+  </div>
+
+  <div class="card" data-choice="jump-facet" onclick="toggleSelect(this); pick(this)">
+    <div class="card-image"><div class="desk">
+      <div class="ic big src"><canvas class="facet" data-w="130"></canvas></div>
+      <div class="states">
+        <div class="st"><div class="ic sm"><canvas class="facet" data-w="56"></canvas></div>Idle</div>
+        <div class="st"><div class="ic sm"><canvas class="facet swim" data-w="56"></canvas><div class="wake"></div></div>Running</div>
+        <div class="st"><div class="ic sm glow"><canvas class="facet" data-w="56"></canvas><div class="badge">1</div></div>Needs you</div>
+      </div>
+    </div></div>
+    <div class="card-body"><h3>C. Faceted orca</h3><p>Low-poly arch, lit as a real curved body, like the Portfolio mesh.</p></div>
+  </div>
+</div>
+
+<h3 style="margin-top:28px">In the window</h3>
+<div class="wdesk"><div class="win">
+  <div class="slot" id="slot"></div>
+  <div class="panel">
+    <div class="dots"><span class="on">Active</span><span>Inbox 2</span><span>Backlog 6</span></div>
+    <div class="line">
+      <div class="it need"><div class="proj">Portfolio</div><div class="t">Visual check of scroll sphere rim lights</div>
+        <div style="margin:4px 0 6px">Bash: <span class="mono" style="color:#e4e4ea">npm run build</span></div>
+        <div style="display:flex;gap:6px"><button class="btn b-deny">Deny</button><button class="btn b-allow">Allow</button></div></div>
+      <div class="it run"><div class="proj">Orca</div><div class="t">Windows UI (WPF)</div><div class="mono">Creating Orca.App project…</div></div>
+      <div class="it"><div class="proj">Orca</div><div class="t">Decide how headless runs treat CLAUDE.md</div></div>
+      <div class="it done"><div class="proj">Portfolio</div><div class="t" style="color:#8a8a96">Commit RosePage work</div></div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+(function () {
+  // Straight orca, facing right, in a 190x110 box (fin shortened so it survives the bend).
+  const SRC = {
+    body: "M184 64 C184 50 170 41 150 39 C134 37.5 118 38 106 40 C102 31 96 22 88 13 C87 23 85 32 82 42 C64 46 46 51 32 57 C26 50 18 44 10 42 C6 41 4 44 7 48 L20 61 L7 74 C4 78 6 81 10 80 C18 78 26 72 32 66 C50 74 72 84 102 86 C134 88 162 84 176 76 C182 72 184 68 184 64 Z",
+    pec: "M138 82 C134 94 122 102 112 103 C114 94 122 86 128 82 Z",
+    white: "M134 52 C140 46 154 45 160 50 C154 55 142 57 134 52 Z M182 68 C174 78 152 84 124 84 C106 84 94 82 84 78 C100 77 120 75 138 73 C156 71 172 70 182 68 Z M80 76 C70 70 58 62 46 60 C54 67 66 74 80 79 Z",
+    saddle: "M100 42 C92 47 80 49 70 49 C78 43 90 41 100 42 Z",
+    spec: "M150 41 C130 40 112 41 104 43"
+  };
+  // Bend: straight x runs along an arc of radius R around (0,0); straight "up" points away from the centre.
+  const R = 54, MIDX = 95, MIDY = 62, PHI0 = 0.18;
+  const phiOf = x => (x - MIDX) / R + PHI0;
+  const warp = ([x, y]) => { const r = R + (MIDY - y), p = phiOf(x); return [r * Math.sin(p), -r * Math.cos(p)]; };
+  function polys(d) {
+    const tk = d.match(/[MCLZ]|-?\d*\.?\d+/g); let i = 0, cmd, cur, start, pts = []; const out = [];
+    const n = () => +tk[i++];
+    while (i < tk.length) {
+      if (/[MCLZ]/.test(tk[i])) { cmd = tk[i++]; if (cmd === 'Z') { out.push({ pts, closed: true }); pts = []; continue; } }
+      if (cmd === 'M') { cur = start = [n(), n()]; pts = [cur]; }
+      else if (cmd === 'L') { const p = [n(), n()]; for (let k = 1; k <= 6; k++) pts.push([cur[0] + (p[0] - cur[0]) * k / 6, cur[1] + (p[1] - cur[1]) * k / 6]); cur = p; }
+      else { const a = [n(), n()], b = [n(), n()], c = [n(), n()];
+        for (let k = 1; k <= 16; k++) { const s = k / 16, u = 1 - s; pts.push([0, 1].map(j => u*u*u*cur[j] + 3*u*u*s*a[j] + 3*u*s*s*b[j] + s*s*s*c[j])); } cur = c; }
+    }
+    if (pts.length) out.push({ pts, closed: false });
+    return out;
+  }
+  const bent = d => polys(d).map(({ pts, closed }) => 'M' + pts.map(p => warp(p).map(v => v.toFixed(2)).join(' ')).join(' L') + (closed ? ' Z' : '')).join(' ');
+  const D = {}; for (const k in SRC) { D[k] = bent(SRC[k]); document.getElementById('j-' + k).setAttribute('d', D[k]); }
+
+  // viewBox from the bent body's bounds
+  const all = polys(SRC.body)[0].pts.concat(polys(SRC.pec)[0].pts).map(warp);
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const side = Math.max(x1 - x0, y1 - y0) + 12, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const VB = [cx - side / 2, cy - side / 2, side, side];
+  document.querySelectorAll('svg.jv').forEach(s => s.setAttribute('viewBox', VB.join(' ')));
+
+  // Faceted version: triangulate the straight box, bend the vertices, light with bent normals.
+  const BODY = new Path2D(D.body), PEC = new Path2D(D.pec), WHITE = new Path2D(D.white);
+  const nrm = p => { const l = Math.hypot(...p); return p.map(v => v / l); };
+  const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const key = nrm([-0.45, 0.7, 0.55]), H = nrm([key[0], key[1], key[2] + 1]);
+  const rims = [nrm([0.7, 0.6, -0.4]), nrm([-0.8, 0.1, -0.4])];
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const S = 6.5, grid = [];
+  for (let y = 0; y <= 112; y += S) { const row = []; for (let x = -2; x <= 192; x += S) row.push([x + (rnd() - .5) * S * .6, y + (rnd() - .5) * S * .6]); grid.push(row); }
+  const half = x => x > 170 ? 14 : x > 110 ? 23 : 23 - (110 - x) * 0.17;
+  const tris = [];
+  for (let j = 0; j < grid.length - 1; j++) for (let i = 0; i < grid[0].length - 1; i++) {
+    const a = grid[j][i], b = grid[j][i+1], c = grid[j+1][i], d = grid[j+1][i+1];
+    for (const t of [[a, b, d], [a, d, c]]) {
+      const sx = (t[0][0] + t[1][0] + t[2][0]) / 3, sy = (t[0][1] + t[1][1] + t[2][1]) / 3;
+      const up = Math.max(-0.95, Math.min(0.95, (MIDY - sy) / Math.max(6, half(sx))));
+      const along = (sx > 168 ? (sx - 168) / 20 : sx < 40 ? -0.3 : 0) + (rnd() - .5) * .35;
+      const u2 = up + (rnd() - .5) * .3, z = Math.sqrt(Math.max(0.05, 1 - up * up));
+      const p = phiOf(sx); // tangent (cos p, -sin p), outward (sin p, cos p), y up
+      const n = nrm([along * Math.cos(p) + u2 * Math.sin(p), -along * Math.sin(p) + u2 * Math.cos(p), z]);
+      const diff = Math.max(0, dot(n, key)), spec = Math.pow(Math.max(0, dot(n, H)), 24);
+      let rim = 0; for (const L of rims) rim += Math.pow(Math.max(0, dot(n, L)), 2) * 0.3;
+      const css = alb => `rgb(${[212, 175, 95].map(g => Math.round(255 * Math.min(1, alb * (0.3 + 0.7 * diff) + 0.55 * spec + (g / 255) * (rim + 0.06 * Math.pow(1 - n[2], 2)))))})`;
+      tris.push({ t: t.map(warp), dark: css(0.05), light: css(0.95) });
+    }
+  }
+  function draw(cv) {
+    const w = +cv.dataset.w, dpr = window.devicePixelRatio || 1, k = w / VB[2];
+    cv.width = cv.height = w * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr * k, 0, 0, dpr * k, -VB[0] * dpr * k, -VB[1] * dpr * k);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 10; g.shadowOffsetY = 7; g.fillStyle = '#000'; g.fill(BODY); g.restore();
+    g.save(); g.filter = 'blur(2px)'; g.translate(3, -2.5); g.fillStyle = 'rgba(212,175,95,.85)'; g.fill(BODY); g.restore();
+    for (const [shape, tone] of [[BODY, 'dark'], [PEC, 'dark'], [WHITE, 'light']]) {
+      g.save(); g.clip(shape);
+      for (const s of tris) { g.beginPath(); g.moveTo(...s.t[0]); g.lineTo(...s.t[1]); g.lineTo(...s.t[2]); g.closePath(); g.fillStyle = s[tone]; g.fill(); g.strokeStyle = 'rgba(212,175,95,.12)'; g.lineWidth = .5; g.stroke(); }
+      g.restore();
+    }
+    g.strokeStyle = 'rgba(212,175,95,.5)'; g.lineWidth = .9; g.stroke(BODY);
+  }
+  document.querySelectorAll('canvas.facet').forEach(draw);
+
+  const slot = document.getElementById('slot');
+  window.pick = card => {
+    const src = card.querySelector('.src').cloneNode(true);
+    src.classList.remove('big'); src.style.width = src.style.height = '70px';
+    src.querySelectorAll('canvas.facet').forEach(c => { c.dataset.w = 70; draw(c); });
+    slot.replaceChildren(src);
+  };
+  pick(document.querySelector('#icons .card'));
+})();
+</script>
