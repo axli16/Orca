@@ -1,2 +1,8 @@
 orcad/bin/
 .superpowers/
+ui/windows/**/bin/
+ui/windows/**/obj/
+ui/windows/dist/
+ui/windows/**/bin/
+ui/windows/**/obj/
+ui/windows/dist/

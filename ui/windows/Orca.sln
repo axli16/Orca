@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orca.App", "Orca.App\Orca.App.csproj", "{BEF9F634-F9F6-484C-9663-B620B7A7FA77}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orca.App.Tests", "Orca.App.Tests\Orca.App.Tests.csproj", "{0363D6CE-FE65-460E-9172-CB95183BCBFE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BEF9F634-F9F6-484C-9663-B620B7A7FA77}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BEF9F634-F9F6-484C-9663-B620B7A7FA77}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BEF9F634-F9F6-484C-9663-B620B7A7FA77}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BEF9F634-F9F6-484C-9663-B620B7A7FA77}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0363D6CE-FE65-460E-9172-CB95183BCBFE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0363D6CE-FE65-460E-9172-CB95183BCBFE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0363D6CE-FE65-460E-9172-CB95183BCBFE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0363D6CE-FE65-460E-9172-CB95183BCBFE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
