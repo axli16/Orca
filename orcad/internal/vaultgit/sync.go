@@ -3,6 +3,7 @@ package vaultgit
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -105,7 +106,31 @@ func (s *Syncer) Flush() error {
 	return nil
 }
 
+// guard refuses to touch a repo that is mid-operation or not on main, so we
+// never commit onto, or abort, someone else's rebase/merge.
+func (s *Syncer) guard() error {
+	if out, err := s.git("symbolic-ref", "-q", "HEAD"); err != nil || out != "refs/heads/main" {
+		return errors.New("vault is not on branch main")
+	}
+	for _, n := range []string{"rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"} {
+		out, err := s.git("rev-parse", "--git-path", n)
+		if err != nil {
+			return lastLine(out, err)
+		}
+		if !filepath.IsAbs(out) {
+			out = filepath.Join(s.repo, out)
+		}
+		if _, err := os.Stat(out); err == nil {
+			return errors.New("vault has a git operation in progress")
+		}
+	}
+	return nil
+}
+
 func (s *Syncer) sync(paths []string) error {
+	if err := s.guard(); err != nil {
+		return err
+	}
 	// Commit before pulling so a conflict happens inside the rebase, which
 	// --abort restores cleanly, instead of in an autostash pop that would
 	// leave conflict markers in the user's files.
@@ -121,7 +146,7 @@ func (s *Syncer) sync(paths []string) error {
 		}
 	}
 	if out, err := s.git("pull", "--rebase", "--autostash"); err != nil {
-		_, _ = s.git("rebase", "--abort")
+		_, _ = s.git("rebase", "--abort") // guard() proved no rebase existed, so this is ours
 		return lastLine(out, err)
 	}
 	if out, err := s.git("push", "origin", "HEAD:main"); err != nil {

@@ -137,3 +137,57 @@ func TestDebounce(t *testing.T) {
 		t.Fatalf("commits on origin: %s (want init + 1)", n)
 	}
 }
+
+func TestRefusesDuringForeignRebase(t *testing.T) {
+	origin, a, b := setup(t)
+	write(t, filepath.Join(b, "other.md"), "from B\n")
+	git(t, b, "commit", "-am", "b")
+	git(t, b, "push", "origin", "HEAD:main")
+	write(t, filepath.Join(a, "other.md"), "from A\n")
+	git(t, a, "commit", "-am", "a")
+	_ = exec.Command("git", "-C", a, "pull", "--rebase").Run() // stops on conflict
+	if _, err := os.Stat(filepath.Join(a, ".git", "rebase-merge")); err != nil {
+		t.Fatalf("setup: no stopped rebase: %v", err)
+	}
+	otherBefore, _ := os.ReadFile(filepath.Join(a, "other.md"))
+	headBefore := git(t, a, "rev-parse", "HEAD")
+	originBefore := git(t, origin, "rev-parse", "main")
+
+	var last Status
+	s := New(a, time.Hour, func(st Status) { last = st })
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from orca\n")
+	s.Changed(tf)
+	if err := s.Flush(); err == nil {
+		t.Fatal("expected error")
+	}
+	if last.OK || last.Message == "" {
+		t.Fatalf("status: %v", last)
+	}
+	if _, err := os.Stat(filepath.Join(a, ".git", "rebase-merge")); err != nil {
+		t.Fatal("foreign rebase was aborted")
+	}
+	if got, _ := os.ReadFile(filepath.Join(a, "other.md")); string(got) != string(otherBefore) {
+		t.Fatal("other.md changed")
+	}
+	if git(t, a, "rev-parse", "HEAD") != headBefore || git(t, origin, "rev-parse", "main") != originBefore {
+		t.Fatal("commit created or origin changed")
+	}
+}
+
+func TestRefusesOffMain(t *testing.T) {
+	origin, a, _ := setup(t)
+	git(t, a, "checkout", "-b", "side")
+	headBefore := git(t, a, "rev-parse", "HEAD")
+	originBefore := git(t, origin, "rev-parse", "main")
+	s := New(a, time.Hour, nil)
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from orca\n")
+	s.Changed(tf)
+	if err := s.Flush(); err == nil {
+		t.Fatal("expected error")
+	}
+	if git(t, a, "rev-parse", "HEAD") != headBefore || git(t, origin, "rev-parse", "main") != originBefore {
+		t.Fatal("commit created or origin changed")
+	}
+}
