@@ -29,7 +29,7 @@ Requests on one connection run concurrently, so replies can arrive out of order;
 
 ## Connect behavior
 
-On connect, before any reply or broadcast, the daemon sends one `permission.requested` event for every permission request still pending. A UI that reconnects therefore always sees open prompts again. Clients should then call `tasks.list` and `settings.get` to load current state.
+On connect, before any reply or broadcast, the daemon sends one `permission.requested` event for every permission request still pending, then, if vault syncing is stopped on an error, one `sync.status` event with `ok:false` and the last error. A UI that reconnects therefore always sees open prompts and a paused sync again. Clients should then call `tasks.list` and `settings.get` to load current state.
 
 ## Data types
 

@@ -395,3 +395,20 @@ func TestTail(t *testing.T) {
 		t.Fatalf("tail = %q, want %q", out.String(), want)
 	}
 }
+
+func TestFailedSyncReplayedOnConnect(t *testing.T) {
+	e := startDaemon(t, config.Settings{GitSync: true}, helperCmd("ok")) // vault is not a git repo
+	writeTasks(t, e, "Orca", "## Active\n- [ ] Do it\n")
+	c := dial(t, e.addr)
+	c.ok("task.move", map[string]any{"id": c.list()[0].ID, "section": "Backlog"})
+	c.wait("sync.status", nil) // after the 5 s debounce
+
+	var st struct {
+		OK      bool   `json:"ok"`
+		Message string `json:"message"`
+	}
+	json.Unmarshal(dial(t, e.addr).wait("sync.status", nil), &st)
+	if st.OK || st.Message == "" {
+		t.Fatalf("replayed = %+v", st)
+	}
+}

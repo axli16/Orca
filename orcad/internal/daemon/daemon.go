@@ -57,8 +57,9 @@ type daemon struct {
 	broker   *permission.Broker
 	syncer   *vaultgit.Syncer
 	srv      *ipc.Server
-	mu       sync.Mutex // guards s
+	mu       sync.Mutex // guards s and sync
 	s        config.Settings
+	sync     vaultgit.Status // last sync result, replayed on connect while not OK
 	timersMu sync.Mutex
 	timers   map[string]*time.Timer
 }
@@ -80,7 +81,7 @@ func Run(ctx context.Context, s config.Settings, dir string) error {
 
 func run(ctx context.Context, s config.Settings, dir string, l net.Listener, dp deps) error {
 	defer l.Close()
-	d := &daemon{ctx: ctx, dir: dir, self: dp.self, llm: dp.llm, s: s, timers: map[string]*time.Timer{},
+	d := &daemon{ctx: ctx, dir: dir, self: dp.self, llm: dp.llm, s: s, sync: vaultgit.Status{OK: true}, timers: map[string]*time.Timer{},
 		mcpPath:  filepath.Join(dir, "mcp.json"),
 		projects: filepath.Join(s.VaultPath, filepath.FromSlash(s.ProjectsDir)),
 		sessions: filepath.Join(s.VaultPath, filepath.FromSlash(s.SessionsDir))}
@@ -92,7 +93,10 @@ func run(ctx context.Context, s config.Settings, dir string, l net.Listener, dp 
 
 	d.srv = ipc.NewServer(d.handle, d.onConnect)
 	d.syncer = vaultgit.New(s.VaultPath, 5*time.Second, func(st vaultgit.Status) {
-		d.broadcast("sync.status", map[string]any{"ok": st.OK, "message": st.Message})
+		d.mu.Lock()
+		d.sync = st
+		d.mu.Unlock()
+		d.broadcast("sync.status", syncData(st))
 	})
 	d.store = tasks.NewStore(d.projects, func(path string) {
 		if d.settings().GitSync {
@@ -161,7 +165,17 @@ func (d *daemon) onConnect() []ipc.Event {
 	for _, r := range d.broker.Pending() {
 		es = append(es, ipc.Event{Event: "permission.requested", Data: r})
 	}
+	d.mu.Lock()
+	st := d.sync
+	d.mu.Unlock()
+	if !st.OK {
+		es = append(es, ipc.Event{Event: "sync.status", Data: syncData(st)})
+	}
 	return es
+}
+
+func syncData(st vaultgit.Status) map[string]any {
+	return map[string]any{"ok": st.OK, "message": st.Message}
 }
 
 // watch adds the sessions folder, the projects folder and each project folder.
@@ -347,6 +361,9 @@ func (d *daemon) handle(op string, raw json.RawMessage) (any, error) {
 		d.s = *a.Settings
 		return nil, nil
 	case "sync.resume":
+		d.mu.Lock()
+		d.sync = vaultgit.Status{OK: true} // a new failure reports again
+		d.mu.Unlock()
 		d.syncer.Resume()
 		return nil, nil
 	}
