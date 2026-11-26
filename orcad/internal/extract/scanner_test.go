@@ -185,3 +185,22 @@ func TestPartialTrailingLineWaits(t *testing.T) {
 		}
 	}
 }
+
+func TestBaselineSkipsExistingText(t *testing.T) {
+	ex := &fakeEx{}
+	s, st, log := setup(t, ex)
+	write(t, log, "## Orca: x\n- [ ] Old\nold talk\n", false)
+	if err := s.Baseline([]string{log}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.Scan(context.Background(), log); err != nil || n != 0 || len(ex.calls) != 0 {
+		t.Fatalf("n=%d err=%v calls=%q", n, err, ex.calls)
+	}
+	write(t, log, "- [ ] New\n", true)
+	if n, err := s.Scan(context.Background(), log); err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	if m := texts(t, st); len(m) != 1 || m["New"] != "Orca" {
+		t.Fatalf("tasks %v", m)
+	}
+}

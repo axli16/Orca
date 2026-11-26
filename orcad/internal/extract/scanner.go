@@ -71,6 +71,25 @@ func (s *Scanner) saveState(st map[string]int64) error {
 	return os.Rename(tmp, s.statePath)
 }
 
+// Baseline marks every complete line of the given logs as already scanned, so
+// only text written later is scanned.
+func (s *Scanner) Baseline(logPaths []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state, err := s.loadState()
+	if err != nil {
+		return err
+	}
+	for _, p := range logPaths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		state[p] = int64(bytes.LastIndexByte(data, '\n') + 1) // offsets stay on line starts
+	}
+	return s.saveState(state)
+}
+
 func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

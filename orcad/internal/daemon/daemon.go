@@ -103,7 +103,15 @@ func run(ctx context.Context, s config.Settings, dir string, l net.Listener, dp 
 			d.syncer.Changed(path)
 		}
 	})
-	d.scanner = extract.NewScanner(d.store, d.llm, filepath.Join(dir, "state.json"))
+	statePath := filepath.Join(dir, "state.json")
+	d.scanner = extract.NewScanner(d.store, d.llm, statePath)
+	if _, err := os.Stat(statePath); errors.Is(err, os.ErrNotExist) {
+		// First run: only text written from now on is scanned, not the whole history.
+		logs, _ := filepath.Glob(filepath.Join(d.sessions, "*-log.md"))
+		if err := d.scanner.Baseline(logs); err != nil {
+			fmt.Fprintln(os.Stderr, "orcad: baseline:", err)
+		}
+	}
 	cmd := dp.cmd
 	if cmd == nil {
 		cmd = func(dir string, args []string) *exec.Cmd {

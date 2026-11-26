@@ -92,11 +92,15 @@ func startDaemon(t *testing.T, s config.Settings, cmd func(string, []string) *ex
 	return startDaemonAt(t, testAddr(t), s, cmd)
 }
 
-func startDaemonAt(t *testing.T, addr string, s config.Settings, cmd func(string, []string) *exec.Cmd) env {
+// before runs on the vault before the daemon starts.
+func startDaemonAt(t *testing.T, addr string, s config.Settings, cmd func(string, []string) *exec.Cmd, before ...func(vault string)) env {
 	t.Helper()
 	vault, dir := t.TempDir(), t.TempDir()
 	os.MkdirAll(filepath.Join(vault, "10_Projects", "Orca"), 0o755)
 	os.MkdirAll(filepath.Join(vault, "20_Memory", "Sessions"), 0o755)
+	for _, f := range before {
+		f(vault)
+	}
 	s.VaultPath, s.ProjectsDir, s.SessionsDir = vault, "10_Projects", "20_Memory/Sessions"
 	if s.ReposRoot == "" {
 		s.ReposRoot = t.TempDir()
@@ -410,5 +414,23 @@ func TestFailedSyncReplayedOnConnect(t *testing.T) {
 	json.Unmarshal(dial(t, e.addr).wait("sync.status", nil), &st)
 	if st.OK || st.Message == "" {
 		t.Fatalf("replayed = %+v", st)
+	}
+}
+
+func TestFirstRunSkipsExistingLogs(t *testing.T) {
+	rel := filepath.Join("20_Memory", "Sessions", "2026-11-24-log.md")
+	e := startDaemonAt(t, testAddr(t), config.Settings{}, helperCmd("ok"), func(vault string) {
+		os.WriteFile(filepath.Join(vault, rel), []byte("## Orca: y\n- [ ] old\n"), 0o644)
+	})
+	c := dial(t, e.addr)
+	f, err := os.OpenFile(filepath.Join(e.vault, rel), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString("- [ ] new\n")
+	f.Close()
+	c.wait("tasks.changed", nil)
+	if ts := c.list(); len(ts) != 1 || ts[0].Text != "new" || ts[0].Project != "Orca" {
+		t.Fatalf("tasks = %+v", ts)
 	}
 }
