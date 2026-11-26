@@ -34,13 +34,20 @@ var checkbox = regexp.MustCompile(`^\s*- \[ \] (.+)$`)
 
 func norm(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
-// heading returns the project named by a "## " line (text before the first ":").
+// heading returns the project named by a "## " line: "## Project: Tyr (notes)",
+// "## Orca: x" and "## Sandman — step 2" name Tyr, Orca and Sandman.
 func heading(line string) (string, bool) {
 	h, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), "## ")
 	if !ok {
 		return "", false
 	}
-	h, _, _ = strings.Cut(h, ":")
+	h = strings.TrimSpace(h)
+	if len(h) >= 8 && strings.EqualFold(h[:8], "project:") {
+		h = h[8:]
+	}
+	for _, sep := range []string{":", " (", " —"} {
+		h, _, _ = strings.Cut(h, sep)
+	}
 	return strings.TrimSpace(h), true
 }
 

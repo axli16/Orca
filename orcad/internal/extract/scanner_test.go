@@ -204,3 +204,17 @@ func TestBaselineSkipsExistingText(t *testing.T) {
 		t.Fatalf("tasks %v", m)
 	}
 }
+
+func TestHeading(t *testing.T) {
+	for in, want := range map[string]string{
+		"## Project: Tyr (notes)": "Tyr",
+		"## project: Tyr":         "Tyr",
+		"## Orca: x":              "Orca",
+		"## Sandman — step 2":     "Sandman",
+		"## Orca\r":               "Orca",
+	} {
+		if got, ok := heading(in); !ok || got != want {
+			t.Errorf("heading(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+}
