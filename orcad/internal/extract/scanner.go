@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -85,7 +86,13 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 	if off > int64(len(data)) {
 		off = 0
 	}
-	old, text := string(data[:off]), string(data[off:])
+	// Only complete lines: a half-written trailing line waits for its newline.
+	end := bytes.LastIndexByte(data[off:], '\n')
+	if end < 0 {
+		return 0, nil
+	}
+	end += int(off) + 1
+	old, text := string(data[:off]), string(data[off:end])
 
 	projects, err := s.store.Projects()
 	if err != nil {
@@ -152,6 +159,6 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 			}
 		}
 	}
-	state[logPath] = int64(len(data))
+	state[logPath] = int64(end)
 	return added, s.saveState(state)
 }

@@ -163,3 +163,25 @@ func TestMissingLog(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+func TestPartialTrailingLineWaits(t *testing.T) {
+	ex := &fakeEx{}
+	s, st, log := setup(t, ex)
+	write(t, log, "## Orca: x\n- [ ] Wri", false)
+	if n, err := s.Scan(context.Background(), log); err != nil || n != 0 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	write(t, log, "te doc\n", true)
+	if n, err := s.Scan(context.Background(), log); err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	m := texts(t, st)
+	if len(m) != 1 || m["Write doc"] != "Orca" {
+		t.Fatalf("tasks %v", m)
+	}
+	for _, c := range ex.calls {
+		if strings.Contains(c, "Wri") {
+			t.Fatalf("extractor saw fragment: %q", ex.calls)
+		}
+	}
+}
