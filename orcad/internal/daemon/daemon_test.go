@@ -40,6 +40,19 @@ func TestHelperProcess(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 		fmt.Println(`{"type":"result","is_error":false,"result":"ok"}`)
+	case "ask": // asks for permission, then exits at the gate without waiting for the answer
+		c, err := ipc.DialAt(os.Getenv("HELPER_ADDR"))
+		if err != nil {
+			os.Exit(1)
+		}
+		fmt.Fprintf(c, `{"id":1,"op":"permission.request","args":{"task_id":%q,"tool_name":"Bash","input":{}}}`+"\n", os.Getenv("ORCA_TASK_ID"))
+		for {
+			if _, err := os.Stat(os.Getenv("HELPER_GATE")); err == nil {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		fmt.Println(`{"type":"result","is_error":false,"result":"ok"}`)
 	}
 	os.Exit(0)
 }
@@ -76,6 +89,11 @@ type env struct {
 // startDaemon builds a temp vault with project Orca, runs the daemon on a test address.
 func startDaemon(t *testing.T, s config.Settings, cmd func(string, []string) *exec.Cmd) env {
 	t.Helper()
+	return startDaemonAt(t, testAddr(t), s, cmd)
+}
+
+func startDaemonAt(t *testing.T, addr string, s config.Settings, cmd func(string, []string) *exec.Cmd) env {
+	t.Helper()
 	vault, dir := t.TempDir(), t.TempDir()
 	os.MkdirAll(filepath.Join(vault, "10_Projects", "Orca"), 0o755)
 	os.MkdirAll(filepath.Join(vault, "20_Memory", "Sessions"), 0o755)
@@ -86,7 +104,6 @@ func startDaemon(t *testing.T, s config.Settings, cmd func(string, []string) *ex
 	if s.DefaultMode == "" {
 		s.DefaultMode = "ask"
 	}
-	addr := testAddr(t)
 	l, err := ipc.ListenAt(addr)
 	if err != nil {
 		t.Fatal(err)
@@ -315,6 +332,28 @@ func TestPermissionRoundTrip(t *testing.T) {
 	c.wait("session.updated", state(session.Running))
 	os.WriteFile(gate, nil, 0o644)
 	c.wait("session.updated", state(session.Finished)) // fake claude exits before temp dirs go
+}
+
+func TestSessionEndWithdrawsPrompts(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "gate")
+	addr := testAddr(t)
+	e := startDaemonAt(t, addr, config.Settings{}, helperCmd("ask", "HELPER_GATE="+gate, "HELPER_ADDR="+addr))
+	defer os.WriteFile(gate, nil, 0o644)
+	os.MkdirAll(filepath.Join(e.s.ReposRoot, "Orca"), 0o755)
+	writeTasks(t, e, "Orca", "## Active\n- [ ] Do it\n")
+	c := dial(t, e.addr)
+	id := c.list()[0].ID
+	c.ok("task.start", map[string]any{"id": id, "prompt": "p", "mode": "ask"})
+	c.wait("permission.requested", nil)
+	os.WriteFile(gate, nil, 0o644) // fake claude exits without an answer
+	c.wait("session.updated", state(session.Finished))
+
+	d := dial(t, e.addr) // settings.get round trip: any replay has arrived
+	select {
+	case m := <-d.events:
+		t.Fatalf("replayed after session end: %s %s", m.Event, m.Data)
+	default:
+	}
 }
 
 func TestAskFailsClosed(t *testing.T) {

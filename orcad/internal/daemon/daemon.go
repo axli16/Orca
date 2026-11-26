@@ -111,9 +111,19 @@ func run(ctx context.Context, s config.Settings, dir string, l net.Listener, dp 
 	d.runner = &session.Runner{Cmd: cmd, TranscriptDir: filepath.Join(dir, "sessions"),
 		OnUpdate: func(u session.Session) {
 			// Snapshots can arrive out of order across goroutines; send the current state.
-			if cur, ok := d.runner.Get(u.TaskID); ok {
-				d.broadcast("session.updated", cur)
+			cur, ok := d.runner.Get(u.TaskID)
+			if !ok {
+				return
 			}
+			if cur.State == session.Finished || cur.State == session.Failed {
+				// Nobody waits for these answers any more; withdraw them.
+				for _, r := range d.broker.Pending() {
+					if r.TaskID == cur.TaskID {
+						d.broker.Answer(r.ID, permission.Answer{Message: "session ended"})
+					}
+				}
+			}
+			d.broadcast("session.updated", cur)
 		}}
 	d.broker = permission.NewBroker(func(r permission.Request) {
 		d.runner.SetNeedsYou(r.TaskID, true)

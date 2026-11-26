@@ -223,7 +223,7 @@ Data: Session.
 
 ### permission.requested
 
-Data: Permission request. Resent on every new connection while pending.
+Data: Permission request. Resent on every new connection while pending. A session's pending permission prompts are withdrawn (denied "session ended") when it ends; UIs drop prompts for a task on `session.updated` with `Finished` or `Failed`.
 
 ```
 {"event":"permission.requested","data":{"ID":"p1","TaskID":"a1b2c3d4","ToolName":"Bash","Input":{"command":"npm test"}}}
