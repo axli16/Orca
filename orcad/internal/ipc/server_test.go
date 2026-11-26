@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -154,23 +155,19 @@ func TestReconnectReplaysPending(t *testing.T) {
 	}
 }
 
-func TestListenDial(t *testing.T) {
-	l, addr, err := Listen()
+// TestDefaultAddr checks the per-user address without listening on it, so
+// tests never touch a running orcad.
+func TestDefaultAddr(t *testing.T) {
+	addr, err := defaultAddr()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
-	go NewServer(echo, nil).Serve(l)
-	c, err := Dial()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	fmt.Fprintln(c, `{"id":1,"op":"x"}`)
-	c.SetReadDeadline(time.Now().Add(3 * time.Second))
-	line, err := bufio.NewReader(c).ReadString('\n')
-	if err != nil || !strings.Contains(line, `"ok":true`) {
-		t.Fatalf("%q %v (%s)", line, err, addr)
+	if runtime.GOOS == "windows" {
+		if name, ok := strings.CutPrefix(addr, `\\.\pipe\orcad-`); !ok || !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(name) {
+			t.Fatalf("addr = %q", addr)
+		}
+	} else if filepath.Base(addr) != "orcad.sock" || filepath.Base(filepath.Dir(addr)) != "Orca" {
+		t.Fatalf("addr = %q", addr)
 	}
 }
 
