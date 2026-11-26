@@ -79,6 +79,8 @@ public class RowsTests
     [InlineData("Bash", "{\"command\":\"npm test\"}", "Bash: npm test")]
     [InlineData("Write", "{\"file_path\":\"C:\\\\x.txt\",\"content\":\"CONTENT\"}", "Write: C:\\x.txt")]
     [InlineData("WebFetch", "{\"url\":\"https://a\"}", "WebFetch: https://a")]
+    [InlineData("Edit", "{\"file_path\":\"C:\\\\a.cs\",\"old_string\":\"x\",\"new_string\":\"y\"}", "Edit: C:\\a.cs")]
+    [InlineData("Read", "{\"file_path\":\"C:\\\\b.md\"}", "Read: C:\\b.md")]
     [InlineData("Grep", "[]", "Grep: []")]
     [InlineData("Grep", "\"s\"", "Grep: \"s\"")]
     public void PromptSummaryKnown(string tool, string json, string expected) =>
@@ -96,4 +98,11 @@ public class RowsTests
     [Fact]
     public void PromptSummaryGrepShort() =>
         Assert.Equal("Grep: {\"pattern\":\"x\",\"path\":\"src\"}", Rows.PromptSummary(P("Grep", "{\"pattern\":\"x\",\"path\":\"src\"}")));
+
+    [Fact]
+    public void PromptSummaryMissingInput()
+    {
+        var p = JsonSerializer.Deserialize<PermissionRequest>("{\"ID\":\"p\",\"TaskID\":\"t\",\"ToolName\":\"Bash\"}")!;
+        Assert.Equal("Bash: {}", Rows.PromptSummary(p));
+    }
 }

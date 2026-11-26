@@ -57,13 +57,13 @@ public static class Rows
 
     public static string PromptSummary(PermissionRequest p)
     {
-        string? key = p.ToolName switch { "Bash" => "command", "Write" => "file_path", "WebFetch" => "url", _ => null };
+        string? key = p.ToolName switch { "Bash" => "command", "Write" or "Edit" or "Read" => "file_path", "WebFetch" => "url", _ => null };
         string text;
         if (key != null && p.Input.ValueKind == JsonValueKind.Object
             && p.Input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String)
             text = v.GetString()!;
         else
-            text = p.Input.GetRawText();
+            text = p.Input.ValueKind == JsonValueKind.Undefined ? "{}" : p.Input.GetRawText();
         var s = $"{p.ToolName}: {text}";
         return s.Length <= Max ? s : s[..(Max - 1)] + "…";
     }
