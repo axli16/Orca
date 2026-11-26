@@ -250,3 +250,58 @@ func TestDirtyUnrelatedFileKept(t *testing.T) {
 		t.Fatal("want init + b + orca on origin")
 	}
 }
+
+func TestDirtyFileRenamedUpstreamRefuses(t *testing.T) {
+	origin, a, b := setup(t)
+	git(t, b, "mv", "other.md", "renamed.md")
+	git(t, b, "commit", "-m", "rename")
+	git(t, b, "push", "origin", "HEAD:main")
+	before := git(t, origin, "rev-parse", "main")
+
+	write(t, filepath.Join(a, "other.md"), "user edit\n") // uncommitted
+	s := New(a, time.Hour, nil)
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from orca\n")
+	s.Changed(tf)
+	err := s.Flush()
+	if err == nil || !strings.Contains(err.Error(), "other.md") {
+		t.Fatalf("err = %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(a, "other.md")); string(got) != "user edit\n" {
+		t.Fatalf("other.md = %q", got)
+	}
+	if st := git(t, a, "stash", "list"); st != "" {
+		t.Fatalf("stash: %q", st)
+	}
+	if u := git(t, a, "diff", "--name-only", "--diff-filter=U"); u != "" {
+		t.Fatalf("unmerged: %q", u)
+	}
+	if git(t, origin, "rev-parse", "main") != before {
+		t.Fatal("origin changed")
+	}
+}
+
+func TestRefusesWithUnmergedPaths(t *testing.T) {
+	origin, a, _ := setup(t)
+	write(t, filepath.Join(a, "other.md"), "stashed\n")
+	git(t, a, "stash")
+	write(t, filepath.Join(a, "other.md"), "committed\n")
+	git(t, a, "commit", "-am", "a")
+	_ = exec.Command("git", "-C", a, "stash", "pop").Run() // conflicts, no op state
+	if u := git(t, a, "diff", "--name-only", "--diff-filter=U"); u != "other.md" {
+		t.Fatalf("setup: unmerged = %q", u)
+	}
+	headBefore := git(t, a, "rev-parse", "HEAD")
+	originBefore := git(t, origin, "rev-parse", "main")
+
+	s := New(a, time.Hour, nil)
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from orca\n")
+	s.Changed(tf)
+	if err := s.Flush(); err == nil || !strings.Contains(err.Error(), "other.md") {
+		t.Fatalf("err = %v", err)
+	}
+	if git(t, a, "rev-parse", "HEAD") != headBefore || git(t, origin, "rev-parse", "main") != originBefore {
+		t.Fatal("commit created or origin changed")
+	}
+}

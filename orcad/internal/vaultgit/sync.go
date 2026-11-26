@@ -125,6 +125,14 @@ func (s *Syncer) guard() error {
 			return errors.New("vault has a git operation in progress")
 		}
 	}
+	// A conflict left by an earlier sync (or a stash pop) has no op state.
+	unmerged, err := s.lines("diff", "--name-only", "--diff-filter=U")
+	if err != nil {
+		return err
+	}
+	if len(unmerged) > 0 {
+		return errors.New("vault has unresolved conflicts in " + strings.Join(unmerged, ", "))
+	}
 	return nil
 }
 
@@ -151,7 +159,8 @@ func (s *Syncer) sync(paths []string) error {
 	}
 	// An autostash pop onto a file upstream also changed writes conflict
 	// markers into the user's file and still exits 0, so refuse up front.
-	upstream, err := s.lines("diff", "--name-only", "HEAD...origin/main")
+	// --no-renames lists a renamed file's old path too, so a local edit to it clashes.
+	upstream, err := s.lines("diff", "--name-only", "--no-renames", "HEAD...origin/main")
 	if err != nil {
 		return err
 	}
