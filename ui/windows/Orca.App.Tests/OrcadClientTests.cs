@@ -115,6 +115,23 @@ public class OrcadClientTests
     }
 
     [Fact]
+    public async Task NonStringErrorDoesNotKillClient()
+    {
+        await using var h = new Harness();
+        var (srv, p) = await h.Connect();
+        using var _ = srv;
+        var t1 = h.Client.RequestAsync("a");
+        await p.ReadAsync();
+        await p.WriteAsync("{\"id\":1,\"ok\":false,\"error\":5}");
+        await Assert.ThrowsAsync<OrcadException>(() => t1.WaitAsync(Limit));
+        Assert.True(h.Client.IsConnected);
+        var t2 = h.Client.RequestAsync("b");
+        await p.ReadAsync();
+        await p.WriteAsync("{\"id\":2,\"ok\":true,\"result\":\"ok\"}");
+        Assert.Equal("ok", (await t2.WaitAsync(Limit))!.Value.GetString());
+    }
+
+    [Fact]
     public async Task EventsAreRaised()
     {
         await using var h = new Harness();

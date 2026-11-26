@@ -54,18 +54,27 @@ public sealed class OrcadClient : IOrcad, IAsyncDisposable
                 await using (s)
                 {
                     lock (sync) stream = s;
-                    ConnectionChanged?.Invoke(true);
+                    Notify(true);
                     try { await ReadLoop(s, token); }
-                    catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+                    catch { } // any read failure: drop, fail pending, reconnect
                     Drop();
                 }
-                ConnectionChanged?.Invoke(false);
+                Notify(false);
                 if (!token.IsCancellationRequested)
+                {
                     await Task.Delay(Backoff[0], token);
+                    failures = 1; // next failed connect waits 2 s, then 5 s
+                }
             }
         }
         catch (OperationCanceledException) { }
         finally { Drop(); }
+    }
+
+    void Notify(bool up)
+    {
+        try { ConnectionChanged?.Invoke(up); }
+        catch { /* a faulty subscriber must not kill the reconnect loop */ }
     }
 
     async Task ReadLoop(Stream s, CancellationToken ct)
@@ -94,7 +103,8 @@ public sealed class OrcadClient : IOrcad, IAsyncDisposable
                 }
                 else
                 {
-                    var msg = root.TryGetProperty("error", out var e) ? e.GetString() : null;
+                    var msg = root.TryGetProperty("error", out var e)
+                        ? (e.ValueKind == JsonValueKind.String ? e.GetString() : e.ToString()) : null;
                     tcs.TrySetException(new OrcadException(msg ?? "request failed"));
                 }
             }
@@ -133,7 +143,7 @@ public sealed class OrcadClient : IOrcad, IAsyncDisposable
         try
         {
             await writeLock.WaitAsync(ct);
-            try { await s.WriteAsync(bytes, ct); await s.FlushAsync(ct); }
+            try { await s.WriteAsync(bytes, CancellationToken.None); await s.FlushAsync(CancellationToken.None); } // never cancel mid-line
             finally { writeLock.Release(); }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
