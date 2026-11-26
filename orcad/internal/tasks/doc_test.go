@@ -114,3 +114,17 @@ func TestNotFound(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestMultilineIsSingleLine(t *testing.T) {
+	d := Parse("p", []byte("## Active\n"))
+	id := d.Add(Active, "a\r\n## Inbox\n- [ ] x")
+	if err := d.SetDone(id, true, "r1\n## Backlog\n- [ ] y"); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(d.Bytes()), "\n"); n != 3 {
+		t.Errorf("got %d lines: %q", n, d.Bytes())
+	}
+	if ts := d.Tasks(); len(ts) != 1 || ts[0].Section != Active || !strings.HasPrefix(ts[0].Result, "r1 ## Backlog") {
+		t.Errorf("got %+v", ts)
+	}
+}

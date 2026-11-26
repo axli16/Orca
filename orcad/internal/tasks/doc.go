@@ -132,6 +132,9 @@ func format(t Task) string {
 	return "- [" + box + "] " + t.Text + meta
 }
 
+// oneLine collapses all whitespace so a value cannot span physical lines.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 func newID() string {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
@@ -188,7 +191,7 @@ func (d *Doc) insertAt(s Section) int {
 func (d *Doc) Add(s Section, text string) string {
 	id := newID()
 	at := d.insertAt(s)
-	d.splice(at, at, format(Task{ID: id, Text: text}))
+	d.splice(at, at, format(Task{ID: id, Text: oneLine(text)}))
 	return id
 }
 
@@ -221,7 +224,7 @@ func (d *Doc) SetDone(id string, done bool, result string) error {
 	e.Done = done
 	repl := []string{format(e.Task)}
 	if done && result != "" {
-		repl = append(repl, "  - Result: "+result)
+		repl = append(repl, "  - Result: "+oneLine(result))
 	}
 	d.splice(e.idx, e.idx+len(d.block(e)), repl...)
 	return nil
