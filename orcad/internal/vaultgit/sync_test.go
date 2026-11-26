@@ -191,3 +191,62 @@ func TestRefusesOffMain(t *testing.T) {
 		t.Fatal("commit created or origin changed")
 	}
 }
+
+func TestDirtyFileChangedUpstreamRefuses(t *testing.T) {
+	origin, a, b := setup(t)
+	write(t, filepath.Join(b, "other.md"), "from B\n")
+	git(t, b, "commit", "-am", "b")
+	git(t, b, "push", "origin", "HEAD:main")
+	before := git(t, origin, "rev-parse", "main")
+
+	write(t, filepath.Join(a, "other.md"), "user edit\n") // uncommitted
+	s := New(a, time.Hour, nil)
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from orca\n")
+	s.Changed(tf)
+	err := s.Flush()
+	if err == nil || !strings.Contains(err.Error(), "other.md") {
+		t.Fatalf("err = %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(a, "other.md")); string(got) != "user edit\n" {
+		t.Fatalf("other.md = %q", got)
+	}
+	if st := git(t, a, "stash", "list"); st != "" {
+		t.Fatalf("stash: %q", st)
+	}
+	if u := git(t, a, "diff", "--name-only", "--diff-filter=U"); u != "" {
+		t.Fatalf("unmerged: %q", u)
+	}
+	if git(t, origin, "rev-parse", "main") != before {
+		t.Fatal("origin changed")
+	}
+}
+
+func TestDirtyUnrelatedFileKept(t *testing.T) {
+	origin, a, b := setup(t)
+	write(t, filepath.Join(b, "b.md"), "new from B\n")
+	git(t, b, "add", "b.md")
+	git(t, b, "commit", "-m", "b")
+	git(t, b, "push", "origin", "HEAD:main")
+
+	write(t, filepath.Join(a, "other.md"), "user edit\n") // uncommitted
+	s := New(a, time.Hour, nil)
+	tf := filepath.Join(a, "10_Projects/Orca/Tasks.md")
+	write(t, tf, "from orca\n")
+	s.Changed(tf)
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(a, "other.md")); string(got) != "user edit\n" {
+		t.Fatalf("other.md = %q", got)
+	}
+	if st := git(t, a, "stash", "list"); st != "" {
+		t.Fatalf("stash: %q", st)
+	}
+	if files := git(t, origin, "show", "--name-only", "--format=", "main"); files != "10_Projects/Orca/Tasks.md" {
+		t.Fatalf("pushed commit files: %q", files)
+	}
+	if git(t, origin, "rev-list", "--count", "main") != "3" {
+		t.Fatal("want init + b + orca on origin")
+	}
+}

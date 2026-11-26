@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -70,8 +71,8 @@ func (s *Syncer) git(args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// Flush commits the pending paths, pull --rebase, and pushes to main. Any
-// failure pauses syncing and reports via onStatus.
+// Flush commits the pending paths, fetches and rebases onto origin/main, and
+// pushes to main. Any failure pauses syncing and reports via onStatus.
 func (s *Syncer) Flush() error {
 	s.flushMu.Lock()
 	defer s.flushMu.Unlock()
@@ -145,14 +146,71 @@ func (s *Syncer) sync(paths []string) error {
 			}
 		}
 	}
-	if out, err := s.git("pull", "--rebase", "--autostash"); err != nil {
+	if out, err := s.git("fetch", "origin"); err != nil {
+		return lastLine(out, err)
+	}
+	// An autostash pop onto a file upstream also changed writes conflict
+	// markers into the user's file and still exits 0, so refuse up front.
+	upstream, err := s.lines("diff", "--name-only", "HEAD...origin/main")
+	if err != nil {
+		return err
+	}
+	var dirty []string
+	for _, args := range [][]string{{"diff", "--name-only"}, {"diff", "--name-only", "--cached"}, {"ls-files", "--others", "--exclude-standard"}} {
+		ls, err := s.lines(args...)
+		if err != nil {
+			return err
+		}
+		dirty = append(dirty, ls...)
+	}
+	var clash []string
+	for _, p := range dirty {
+		if slices.Contains(upstream, p) && !slices.Contains(clash, p) {
+			clash = append(clash, p)
+		}
+	}
+	if len(clash) > 0 {
+		return errors.New("uncommitted changes to files changed upstream: " + strings.Join(clash, ", "))
+	}
+	stashes, err := s.lines("stash", "list")
+	if err != nil {
+		return err
+	}
+	if out, err := s.git("rebase", "--autostash", "origin/main"); err != nil {
 		_, _ = s.git("rebase", "--abort") // guard() proved no rebase existed, so this is ours
 		return lastLine(out, err)
+	}
+	// Never silent: if the autostash did not go back cleanly, stop and say so.
+	unmerged, err := s.lines("diff", "--name-only", "--diff-filter=U")
+	if err != nil {
+		return err
+	}
+	if len(unmerged) > 0 {
+		return errors.New("autostash left conflict markers in " + strings.Join(unmerged, ", "))
+	}
+	after, err := s.lines("stash", "list")
+	if err != nil {
+		return err
+	}
+	if len(after) > len(stashes) {
+		return errors.New("autostash did not re-apply cleanly; your changes are saved in git stash")
 	}
 	if out, err := s.git("push", "origin", "HEAD:main"); err != nil {
 		return lastLine(out, err)
 	}
 	return nil
+}
+
+// lines runs git and returns its non-empty output lines.
+func (s *Syncer) lines(args ...string) ([]string, error) {
+	out, err := s.git(args...)
+	if err != nil {
+		return nil, lastLine(out, err)
+	}
+	if out == "" {
+		return nil, nil
+	}
+	return strings.Split(out, "\n"), nil
 }
 
 func lastLine(out string, err error) error {
