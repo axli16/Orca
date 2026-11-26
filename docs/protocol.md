@@ -27,6 +27,16 @@ Requests on one connection run concurrently, so replies can arrive out of order;
 - Line over 1 MiB: `{"id":null,"ok":false,"error":"line too long"}`.
 - The connection is never closed because of a bad request.
 
+Error strings a UI may want to recognize:
+
+| Op | Error | Meaning |
+|---|---|---|
+| `task.start` | `needs folder` | the project has no folder; see `project.needsFolder` |
+| `task.start` | `task <id> already Queued` / `already Running` / `already NeedsYou` | the task already has a live session |
+| `task.open` | `no session` | the task never ran (or its folder is unknown) |
+| `task.open` | `not supported` | not on Windows |
+| any `task.*` | `task not found` | no task with that `id` |
+
 ## Connect behavior
 
 On connect, before any reply or broadcast, the daemon sends one `permission.requested` event for every permission request still pending, then, if vault syncing is stopped on an error, one `sync.status` event with `ok:false` and the last error. A UI that reconnects therefore always sees open prompts and a paused sync again. Clients should then call `tasks.list` and `settings.get` to load current state.
@@ -85,6 +95,8 @@ Settings (snake_case tags):
 ## Ops
 
 Each op lists args and result. Unlisted results are null (the reply has no `result`).
+
+The daemon does not send an event in reply to the UI's own `task.*` edits. They change `Tasks.md`, and the file watcher reports that with a `tasks.changed` event about 0.5 s later, as for any other edit.
 
 ### tasks.list
 
@@ -187,7 +199,7 @@ Args: none. Result: Settings.
 
 ### settings.set
 
-Args: `{settings}` (a full Settings object; it replaces the current settings). `default_mode` must be `ask` or `auto`. The daemon saves and applies it. `vault_path`, `sessions_dir`, `projects_dir`, `ollama_url` and `ollama_model` take effect after a daemon restart.
+Args: `{settings}` (a full Settings object; it replaces the current settings, it is not merged). Call `settings.get` immediately before `settings.set` and change only the fields the user edited: a `project_folders` mapping saved by `project.setFolder` in between would otherwise be lost. `default_mode` must be `ask` or `auto`. The daemon saves and applies it. `vault_path`, `sessions_dir`, `projects_dir`, `ollama_url` and `ollama_model` take effect after a daemon restart.
 
 ```
 {"id":12,"op":"settings.set","args":{"settings":{"vault_path":"C:\\Users\\andre\\GitHub\\Odin","sessions_dir":"20_Memory/Sessions","projects_dir":"10_Projects","repos_root":"C:\\Users\\andre\\GitHub","project_folders":{},"ollama_url":"http://100.93.71.27:11434","ollama_model":"gemma4:e4b","default_mode":"auto","skip_mode_picker":false,"auto_allowed_tools":["Read","Grep","Glob"],"git_sync":true,"claude_path":"claude"}}}
@@ -215,15 +227,15 @@ Data: null. The task list changed; call `tasks.list`.
 
 ### session.updated
 
-Data: Session.
+Data: Session. `LastLine` is the first line (at most 120 characters) of Claude's latest assistant text message.
 
 ```
-{"event":"session.updated","data":{"TaskID":"a1b2c3d4","Project":"Orca","Dir":"C:\\Users\\andre\\GitHub\\Orca","SessionID":"","Mode":"ask","State":"NeedsYou","LastLine":"Waiting for permission","Result":"","IsError":false}}
+{"event":"session.updated","data":{"TaskID":"a1b2c3d4","Project":"Orca","Dir":"C:\\Users\\andre\\GitHub\\Orca","SessionID":"","Mode":"ask","State":"NeedsYou","LastLine":"I'll start by reading the settings page.","Result":"","IsError":false}}
 ```
 
 ### permission.requested
 
-Data: Permission request. Resent on every new connection while pending. A session's pending permission prompts are withdrawn (denied "session ended") when it ends; UIs drop prompts for a task on `session.updated` with `Finished` or `Failed`.
+Data: Permission request. Resent on every new connection while pending. The same request can arrive twice on one connection (the on-connect replay can race the live broadcast), so UIs must dedupe by `ID`. A session's pending permission prompts are withdrawn (denied "session ended") when it ends; UIs drop prompts for a task on `session.updated` with `Finished` or `Failed`.
 
 ```
 {"event":"permission.requested","data":{"ID":"p1","TaskID":"a1b2c3d4","ToolName":"Bash","Input":{"command":"npm test"}}}
@@ -234,7 +246,7 @@ Data: Permission request. Resent on every new connection while pending. A sessio
 Data: `{ok, message}`. When `ok` is false, syncing is stopped until `sync.resume`.
 
 ```
-{"event":"sync.status","data":{"ok":false,"message":"git pull failed: conflict"}}
+{"event":"sync.status","data":{"ok":false,"message":"uncommitted changes to files changed upstream: .obsidian/workspace.json"}}
 ```
 
 ### project.needsFolder
@@ -244,3 +256,8 @@ Data: `{task_id, project}`. The UI should ask for a folder, call `project.setFol
 ```
 {"event":"project.needsFolder","data":{"task_id":"a1b2c3d4","project":"Orca"}}
 ```
+
+## Operational notes
+
+- Stop orcad before renaming or moving the vault, the projects folder (`10_Projects`) or a project folder. On Windows orcad's file watches hold these folders open, so the rename fails while it runs.
+- Vault sync refuses to rebase while a file with uncommitted changes was also changed upstream; it reports `sync.status` `ok:false` naming the files. Commit or discard those changes, then call `sync.resume`.
