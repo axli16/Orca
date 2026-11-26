@@ -107,4 +107,90 @@ public class AppStateTests
         Assert.False(s.Connected);
         Assert.Empty(s.PromptsByTask);
     }
+
+    [Theory]
+    [InlineData("session.updated")]
+    [InlineData("permission.requested")]
+    [InlineData("sync.status")]
+    [InlineData("project.needsFolder")]
+    public async Task MalformedEventDataIsIgnored(string name)
+    {
+        var (_, s) = Make();
+        await s.OnEventAsync(name, default).WaitAsync(T);
+        await s.OnEventAsync(name, J("null")).WaitAsync(T);
+        await s.OnEventAsync(name, J("\"garbage\"")).WaitAsync(T);
+        await s.OnEventAsync(name, J("{}")).WaitAsync(T);
+        await s.OnEventAsync(name, J("[1]")).WaitAsync(T);
+        Assert.Empty(s.PromptsByTask);
+        Assert.Empty(s.FolderRequests);
+        Assert.Equal((true, ""), s.Sync);
+    }
+
+    [Fact]
+    public async Task StaleRefreshReplyIsDropped()
+    {
+        var first = new TaskCompletionSource<JsonElement?>();
+        var second = new TaskCompletionSource<JsonElement?>();
+        var n = 0;
+        var f = new FakeOrcad { Handler = (_, _) => ++n == 1 ? first.Task : second.Task };
+        var s = new AppState(f, null);
+        var e1 = s.OnEventAsync("tasks.changed", default);
+        var e2 = s.OnEventAsync("tasks.changed", default);
+        second.SetResult(FakeOrcad.Json("[" + Task1() + "]"));
+        await e2.WaitAsync(T);
+        first.SetResult(FakeOrcad.Json("[]"));
+        await e1.WaitAsync(T);
+        Assert.Single(s.Tasks);
+    }
+
+    [Fact]
+    public async Task SessionForUnknownTaskRefreshes()
+    {
+        var (f, s) = Make("[" + Task1() + "]");
+        await s.OnEventAsync("session.updated", J(Sess("Running"))).WaitAsync(T);
+        Assert.Equal(1, f.Count("tasks.list"));
+        Assert.Single(s.Tasks);
+    }
+
+    [Fact]
+    public async Task MutationRunsOnUiContext()
+    {
+        using var ctx = new PumpContext();
+        var f = new FakeOrcad();
+        var s = new AppState(f, ctx);
+        var threads = new List<int>();
+        var counts = new List<int>();
+        s.Changed += () => { threads.Add(Environment.CurrentManagedThreadId); counts.Add(s.PromptsByTask.Count); };
+        await Task.Run(() => s.OnEventAsync("permission.requested", J(Perm))).WaitAsync(T);
+        Assert.Equal(new[] { ctx.ThreadId }, threads);
+        Assert.Equal(new[] { 1 }, counts);
+        Assert.NotEqual(Environment.CurrentManagedThreadId, ctx.ThreadId);
+    }
+}
+
+sealed class PumpContext : SynchronizationContext, IDisposable
+{
+    readonly System.Collections.Concurrent.BlockingCollection<Action> _q = new();
+    readonly Thread _t;
+    public int ThreadId => _t.ManagedThreadId;
+
+    public PumpContext()
+    {
+        _t = new Thread(() => { SetSynchronizationContext(this); foreach (var a in _q.GetConsumingEnumerable()) a(); }) { IsBackground = true };
+        _t.Start();
+    }
+
+    public override void Post(SendOrPostCallback d, object? state) => _q.Add(() => d(state));
+
+    public override void Send(SendOrPostCallback d, object? state)
+    {
+        if (Environment.CurrentManagedThreadId == ThreadId) { d(state); return; }
+        using var done = new ManualResetEventSlim();
+        Exception? err = null;
+        _q.Add(() => { try { d(state); } catch (Exception e) { err = e; } finally { done.Set(); } });
+        done.Wait();
+        if (err != null) throw err;
+    }
+
+    public void Dispose() => _q.CompleteAdding();
 }

@@ -29,7 +29,6 @@ public class TaskActionsTests
         await a.StartAsync("a", "p", "ask").WaitAsync(T);
         Assert.Equal("task a already Running", s.LastError);
         Assert.True(changed > 0);
-        await a.MoveAsync("a", "Backlog").WaitAsync(T);
     }
 
     [Fact]
@@ -102,5 +101,35 @@ public class TaskActionsTests
         await a.SaveSettingsAsync(orig, edited).WaitAsync(T);
         Assert.Equal(new[] { "settings.get", "settings.set" }, f.Calls.Select(c => c.Op));
         Assert.Contains("\"git_sync\":true", f.Calls[1].Args);
+    }
+
+    [Fact]
+    public async Task ChooseFolderForMissingTaskSetsError()
+    {
+        var (f, s, a) = await Make();
+        await a.ChooseFolderAsync("zzz", "C:\r").WaitAsync(T);
+        Assert.Equal("task not found", s.LastError);
+        Assert.Empty(f.Calls);
+    }
+
+    [Fact]
+    public async Task ChooseFolderNeedsFolderAgainReaddsRequest()
+    {
+        var (_, s, a) = await Make((op, _) => op == "task.start" ? throw new OrcadException("needs folder") : Task.FromResult<JsonElement?>(null));
+        await a.StartAsync("a", "p", "ask").WaitAsync(T);
+        await a.ChooseFolderAsync("a", "C:\r").WaitAsync(T);
+        Assert.Null(s.LastError);
+        Assert.Contains("a", s.FolderRequests);
+    }
+
+    [Fact]
+    public async Task NullSettingsReplySetsErrorAndSkipsSet()
+    {
+        var f = new FakeOrcad();
+        var s = new AppState(f, null);
+        var a = new TaskActions(f, s);
+        await a.SaveSettingsAsync(new OrcaSettings(), new OrcaSettings()).WaitAsync(T);
+        Assert.Equal("settings unavailable", s.LastError);
+        Assert.Equal(0, f.Count("settings.set"));
     }
 }

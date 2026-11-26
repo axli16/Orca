@@ -25,24 +25,29 @@ public sealed class TaskActions
         }
     }
 
-    public Task StartAsync(string id, string prompt, string mode) => Run(async () =>
+    public Task StartAsync(string id, string prompt, string mode) => Run(() => StartCore(id, prompt, mode));
+
+    async Task StartCore(string id, string prompt, string mode)
     {
-        try { await _orcad.RequestAsync("task.start", new { id, prompt, mode }); }
+        try
+        {
+            await _orcad.RequestAsync("task.start", new { id, prompt, mode });
+            _pending.Remove(id);
+            _state.RemoveFolderRequest(id);
+        }
         catch (OrcadException e) when (e.Message == "needs folder")
         {
             _pending[id] = (prompt, mode);
             _state.AddFolderRequest(id);
         }
-    });
+    }
 
     public Task ChooseFolderAsync(string id, string folder) => Run(async () =>
     {
-        var project = _state.Tasks.First(t => t.ID == id).Project;
+        var project = _state.Tasks.FirstOrDefault(t => t.ID == id)?.Project ?? throw new OrcadException("task not found");
         await _orcad.RequestAsync("project.setFolder", new { project, folder });
-        if (_pending.TryGetValue(id, out var p))
-            await _orcad.RequestAsync("task.start", new { id, prompt = p.Prompt, mode = p.Mode });
-        _pending.Remove(id);
-        _state.RemoveFolderRequest(id);
+        if (_pending.TryGetValue(id, out var p)) await StartCore(id, p.Prompt, p.Mode);
+        else _state.RemoveFolderRequest(id);
     });
 
     public Task MoveAsync(string id, string section) => Run(() => _orcad.RequestAsync("task.move", new { id, section }));
@@ -60,10 +65,11 @@ public sealed class TaskActions
 
     public Task SaveSettingsAsync(OrcaSettings original, OrcaSettings edited) => Run(async () =>
     {
-        var fresh = AppState.Deserialize<OrcaSettings>(await _orcad.RequestAsync("settings.get"))!;
+        var fresh = AppState.Deserialize<OrcaSettings>(await _orcad.RequestAsync("settings.get"))
+            ?? throw new OrcadException("settings unavailable");
         var merged = SettingsMerge.ApplyEdits(fresh, original, edited);
         await _orcad.RequestAsync("settings.set", new { settings = merged });
-        _state.Settings = merged;
+        _state.SetSettings(merged);
     });
 
     async Task Run(Func<Task> act)
