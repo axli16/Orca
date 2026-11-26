@@ -1,6 +1,7 @@
 package permission
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -64,5 +65,37 @@ func TestMCPDeny(t *testing.T) {
 	want := `{"jsonrpc":"2.0","id":3,"result":{"content":[{"text":"{\"behavior\":\"deny\",\"message\":\"no\"}","type":"text"}]}}`
 	if l[0] != want {
 		t.Errorf("deny: %s", l[0])
+	}
+}
+
+func TestMCPMalformedArgsDeny(t *testing.T) {
+	want := `{"jsonrpc":"2.0","id":3,"result":{"content":[{"text":"{\"behavior\":\"deny\",\"message\":\"invalid approve arguments\"}","type":"text"}]}}`
+	for _, args := range []string{`{}`, `"str"`, `{"tool_name":"Write","input":null}`, `{"tool_name":"Write","input":"x"}`, `{"input":{"a":1}}`} {
+		in := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"approve","arguments":` + args + `}}` + "\n"
+		var out strings.Builder
+		err := ServeMCP(strings.NewReader(in), &out, func(string, json.RawMessage) Answer {
+			t.Errorf("ask called for %s", args)
+			return Answer{Allow: true}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(out.String()); got != want {
+			t.Errorf("args %s: %s", args, got)
+		}
+	}
+}
+
+func TestMCPCancelledBrokerDeny(t *testing.T) {
+	b := NewBroker(nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	in := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"approve","arguments":{"tool_name":"Write","input":{"path":"a"}}}}` + "\n"
+	var out strings.Builder
+	ServeMCP(strings.NewReader(in), &out, func(tool string, input json.RawMessage) Answer {
+		return b.Ask(ctx, "t", tool, input)
+	})
+	if !strings.Contains(out.String(), `\"behavior\":\"deny\",\"message\":\"cancelled\"`) {
+		t.Errorf("got %s", out.String())
 	}
 }

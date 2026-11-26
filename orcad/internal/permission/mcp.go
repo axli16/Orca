@@ -83,16 +83,23 @@ func handle(line []byte, reply func(json.RawMessage, any, *rpcErr) error, ask fu
 		}}}, nil)
 	case "tools/call":
 		var p struct {
-			Name      string `json:"name"`
-			Arguments struct {
-				ToolName string          `json:"tool_name"`
-				Input    json.RawMessage `json:"input"`
-			} `json:"arguments"`
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
 		}
 		if err := json.Unmarshal(q.Params, &p); err != nil || p.Name != "approve" {
 			return reply(q.ID, nil, &rpcErr{-32602, "unknown tool"})
 		}
-		a := ask(p.Arguments.ToolName, p.Arguments.Input)
+		var args struct {
+			ToolName string          `json:"tool_name"`
+			Input    json.RawMessage `json:"input"`
+		}
+		json.Unmarshal(p.Arguments, &args) // failure leaves args empty, denied below
+		var a Answer
+		if in := bytes.TrimSpace(args.Input); args.ToolName == "" || len(in) == 0 || in[0] != '{' {
+			a = Answer{Message: "invalid approve arguments"}
+		} else {
+			a = ask(args.ToolName, args.Input)
+		}
 		var buf bytes.Buffer
 		enc := json.NewEncoder(&buf)
 		enc.SetEscapeHTML(false)
@@ -101,7 +108,7 @@ func handle(line []byte, reply func(json.RawMessage, any, *rpcErr) error, ask fu
 			err = enc.Encode(struct {
 				Behavior     string          `json:"behavior"`
 				UpdatedInput json.RawMessage `json:"updatedInput"`
-			}{"allow", p.Arguments.Input})
+			}{"allow", args.Input})
 		} else {
 			err = enc.Encode(struct {
 				Behavior string `json:"behavior"`
