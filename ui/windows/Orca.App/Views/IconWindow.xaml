@@ -1,0 +1,16 @@
+<Window x:Class="Orca.App.Views.IconWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Orca.App.Views"
+        Title="Orca" Width="70" Height="70" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        MouseLeftButtonDown="OnLeftButtonDown">
+    <Window.ContextMenu>
+        <ContextMenu Style="{StaticResource PanelMenu}" ItemContainerStyle="{StaticResource PanelMenuItem}">
+            <MenuItem Header="Settings" Click="OnSettings"/>
+            <MenuItem Header="Quit Orca" Click="OnQuit"/>
+        </ContextMenu>
+    </Window.ContextMenu>
+    <v:OrcaIcon x:Name="Art"/>
+</Window>

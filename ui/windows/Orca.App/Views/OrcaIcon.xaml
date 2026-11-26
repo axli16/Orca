@@ -1,0 +1,90 @@
+<UserControl x:Class="Orca.App.Views.OrcaIcon"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Orca.App;component/Assets/Theme.xaml"/>
+                <ResourceDictionary Source="/Orca.App;component/Assets/OrcaGeometry.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <!-- Satin metal (A3), centred on the arc centre of the bend -->
+            <RadialGradientBrush x:Key="Metal" MappingMode="Absolute" Center="0,0" GradientOrigin="0,0" RadiusX="84" RadiusY="84">
+                <GradientStop Offset="0.30" Color="#07070a"/>
+                <GradientStop Offset="0.60" Color="#15151c"/>
+                <GradientStop Offset="0.85" Color="#2c2c36"/>
+                <GradientStop Offset="0.95" Color="#4c4c58"/>
+                <GradientStop Offset="1.0" Color="#3a3a44"/>
+            </RadialGradientBrush>
+            <LinearGradientBrush x:Key="Pearl" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" Color="#e4e4ea"/>
+                <GradientStop Offset="0.6" Color="#b8b8c2"/>
+                <GradientStop Offset="1" Color="#7a7a86"/>
+            </LinearGradientBrush>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Viewbox x:Name="Swim" RenderTransformOrigin="0.5,0.5">
+            <Viewbox.RenderTransform>
+                <TransformGroup>
+                    <RotateTransform x:Name="BobRotate"/>
+                    <TranslateTransform x:Name="BobMove"/>
+                </TransformGroup>
+            </Viewbox.RenderTransform>
+            <!-- Sized to OrcaBounds in code. The cache keeps the bob from re-rendering the blurs. -->
+            <Canvas x:Name="Art" CacheMode="BitmapCache">
+                <Canvas>
+                    <Canvas.RenderTransform>
+                        <TranslateTransform x:Name="Shift"/>
+                    </Canvas.RenderTransform>
+                    <!-- 1. Gold rim light -->
+                    <Canvas>
+                        <Canvas.Effect>
+                            <BlurEffect Radius="5"/>
+                        </Canvas.Effect>
+                        <Path Data="{StaticResource OrcaBody}" Fill="{StaticResource Gold}" Opacity="0.95">
+                            <Path.RenderTransform><TranslateTransform X="3" Y="-2.5"/></Path.RenderTransform>
+                        </Path>
+                        <Path Data="{StaticResource OrcaBody}" Fill="{StaticResource Gold}" Opacity="0.6">
+                            <Path.RenderTransform><TranslateTransform X="-3" Y="1.5"/></Path.RenderTransform>
+                        </Path>
+                    </Canvas>
+                    <!-- 2. Body group with drop shadow -->
+                    <Canvas>
+                        <Canvas.Effect>
+                            <DropShadowEffect Direction="270" ShadowDepth="9" BlurRadius="14" Opacity="0.7" Color="Black"/>
+                        </Canvas.Effect>
+                        <!-- 3. Body and fin -->
+                        <Path Data="{StaticResource OrcaBody}" Fill="{StaticResource Metal}"/>
+                        <Path Data="{StaticResource OrcaPec}" Fill="{StaticResource Metal}"/>
+                        <!-- 4. Saddle -->
+                        <Path Data="{StaticResource OrcaSaddle}" Fill="#8a8a96" Opacity="0.3"/>
+                        <!-- 5. White patches -->
+                        <Path Data="{StaticResource OrcaWhite}" Fill="{StaticResource Pearl}"/>
+                        <!-- 6. Outline -->
+                        <Path Data="{StaticResource OrcaBody}" Stroke="#8Cd4af5f" StrokeThickness="0.9"/>
+                    </Canvas>
+                </Canvas>
+            </Canvas>
+        </Viewbox>
+        <Rectangle x:Name="Wake" Height="2" RadiusX="1" RadiusY="1" Margin="3,0,3,1" VerticalAlignment="Bottom" Visibility="Collapsed">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                    <LinearGradientBrush.RelativeTransform>
+                        <TranslateTransform x:Name="WakeMove"/>
+                    </LinearGradientBrush.RelativeTransform>
+                    <GradientStop Offset="0" Color="#00d4af5f"/>
+                    <GradientStop Offset="0.5" Color="{StaticResource GoldColor}"/>
+                    <GradientStop Offset="1" Color="#00d4af5f"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Border x:Name="BadgeHost" MinWidth="18" Height="18" CornerRadius="9" Padding="4,0" Background="{StaticResource Gold}"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+            <Border.Effect>
+                <DropShadowEffect Color="{StaticResource GoldColor}" ShadowDepth="0" BlurRadius="12" Opacity="0.7"/>
+            </Border.Effect>
+            <TextBlock x:Name="BadgeText" Foreground="{StaticResource GoldButtonText}" FontFamily="{StaticResource UiFont}"
+                       FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+    </Grid>
+</UserControl>
