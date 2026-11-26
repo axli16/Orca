@@ -41,6 +41,9 @@ func defaults() Settings {
 
 // Dir returns the Orca config directory, creating it if missing.
 func Dir() (string, error) {
+	if d := os.Getenv("ORCA_CONFIG_DIR"); d != "" { // hidden override for manual testing
+		return d, os.MkdirAll(d, 0o755)
+	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", err

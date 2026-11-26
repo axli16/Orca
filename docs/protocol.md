@@ -133,7 +133,7 @@ Args: `{id}`. Result: `{prompt, mode, skip_picker}`: the generated prompt, the d
 
 ### task.start
 
-Args: `{id, prompt, mode}` (`mode` is `ask` or `auto`). Starts a session, or queues it if the project folder is busy. If the project has no folder the daemon emits `project.needsFolder` instead of starting.
+Args: `{id, prompt, mode}` (`mode` is `ask` or `auto`). Starts a session, or queues it if the project folder is busy. If the project has no folder the daemon emits `project.needsFolder` instead of starting and replies with error `needs folder`.
 
 ```
 {"id":6,"op":"task.start","args":{"id":"a1b2c3d4","prompt":"Add dark mode.","mode":"auto"}}
@@ -142,7 +142,7 @@ Args: `{id, prompt, mode}` (`mode` is `ask` or `auto`). Starts a session, or que
 
 ### task.open
 
-Args: `{id}`. Running session: opens the `tail` view of its output. Finished session: opens `claude --resume`.
+Args: `{id}`. Queued, running or waiting session: opens Windows Terminal with the `tail` view of its output (`wt.exe -d <dir> <orcad> tail <id>`). Finished or failed session: opens `wt.exe -d <dir> <claude> --resume <session-id>`. On macOS it fails with `not supported`.
 
 ```
 {"id":7,"op":"task.open","args":{"id":"a1b2c3d4"}}
@@ -187,10 +187,10 @@ Args: none. Result: Settings.
 
 ### settings.set
 
-Args: `{settings}` (a full Settings object). The daemon saves and applies it.
+Args: `{settings}` (a full Settings object; it replaces the current settings). `default_mode` must be `ask` or `auto`. The daemon saves and applies it. `vault_path`, `sessions_dir`, `projects_dir`, `ollama_url` and `ollama_model` take effect after a daemon restart.
 
 ```
-{"id":12,"op":"settings.set","args":{"settings":{"default_mode":"auto","git_sync":true}}}
+{"id":12,"op":"settings.set","args":{"settings":{"vault_path":"C:\\Users\\andre\\GitHub\\Odin","sessions_dir":"20_Memory/Sessions","projects_dir":"10_Projects","repos_root":"C:\\Users\\andre\\GitHub","project_folders":{},"ollama_url":"http://100.93.71.27:11434","ollama_model":"gemma4:e4b","default_mode":"auto","skip_mode_picker":false,"auto_allowed_tools":["Read","Grep","Glob"],"git_sync":true,"claude_path":"claude"}}}
 {"id":12,"ok":true}
 ```
 
