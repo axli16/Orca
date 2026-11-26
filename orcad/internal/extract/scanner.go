@@ -1,0 +1,157 @@
+package extract
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+
+	"github.com/axli16/orca/orcad/internal/llm"
+	"github.com/axli16/orca/orcad/internal/tasks"
+)
+
+type Extractor interface {
+	ExtractTasks(ctx context.Context, logText string, existing, projects []string) ([]llm.Extracted, error)
+}
+
+type Scanner struct {
+	store     *tasks.Store
+	ex        Extractor
+	statePath string
+	mu        sync.Mutex
+}
+
+func NewScanner(store *tasks.Store, ex Extractor, statePath string) *Scanner {
+	return &Scanner{store: store, ex: ex, statePath: statePath}
+}
+
+var checkbox = regexp.MustCompile(`^\s*- \[ \] (.+)$`)
+
+func norm(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
+// heading returns the project named by a "## " line (text before the first ":").
+func heading(line string) (string, bool) {
+	h, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), "## ")
+	if !ok {
+		return "", false
+	}
+	h, _, _ = strings.Cut(h, ":")
+	return strings.TrimSpace(h), true
+}
+
+func (s *Scanner) loadState() (map[string]int64, error) {
+	st := map[string]int64{}
+	b, err := os.ReadFile(s.statePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return st, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return st, json.Unmarshal(b, &st)
+}
+
+func (s *Scanner) saveState(st map[string]int64) error {
+	b, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.statePath), 0o755); err != nil {
+		return err
+	}
+	tmp := s.statePath + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.statePath)
+}
+
+func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		return 0, err
+	}
+	state, err := s.loadState()
+	if err != nil {
+		return 0, err
+	}
+	off := state[logPath]
+	if off > int64(len(data)) {
+		off = 0
+	}
+	old, text := string(data[:off]), string(data[off:])
+
+	projects, err := s.store.Projects()
+	if err != nil {
+		return 0, err
+	}
+	known := map[string]bool{}
+	for _, p := range projects {
+		known[p] = true
+	}
+	current := ""
+	for _, l := range strings.Split(old, "\n") {
+		if h, ok := heading(l); ok {
+			current = h
+		}
+	}
+	existing, err := s.store.List()
+	if err != nil {
+		return 0, err
+	}
+	seen := map[string]bool{}
+	var existingTexts []string
+	for _, t := range existing {
+		seen[norm(t.Text)] = true
+		existingTexts = append(existingTexts, t.Text)
+	}
+	add := func(project, text string) error {
+		text = strings.TrimSpace(text)
+		if text == "" || seen[norm(text)] {
+			return nil
+		}
+		if !known[project] {
+			project = "_Inbox"
+		}
+		if _, err := s.store.Add(project, tasks.Inbox, text); err != nil {
+			return err
+		}
+		seen[norm(text)] = true
+		added++
+		return nil
+	}
+
+	var rest []string
+	for _, l := range strings.SplitAfter(text, "\n") {
+		if h, ok := heading(l); ok {
+			current = h
+		}
+		if m := checkbox.FindStringSubmatch(strings.TrimRight(l, "\r\n")); m != nil {
+			if err := add(current, m[1]); err != nil {
+				return added, err
+			}
+			continue
+		}
+		rest = append(rest, l)
+	}
+
+	if remaining := strings.Join(rest, ""); strings.TrimSpace(remaining) != "" {
+		ext, err := s.ex.ExtractTasks(ctx, remaining, existingTexts, projects)
+		if err != nil {
+			return added, err
+		}
+		for _, e := range ext {
+			if err := add(e.Project, e.Text); err != nil {
+				return added, err
+			}
+		}
+	}
+	state[logPath] = int64(len(data))
+	return added, s.saveState(state)
+}
