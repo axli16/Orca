@@ -1,0 +1,70 @@
+using System.Text.Json;
+
+namespace Orca.App.Core;
+
+public enum RowState { NotStarted, Queued, Running, NeedsYou, Finished, Failed, RanBefore }
+
+public enum RowAction { Start, Done, Backlog, Keep, Activate, Delete, Watch, Stop, Resume }
+
+public static class Rows
+{
+    public static RowState Classify(TaskItem t, bool hasPrompt, bool needsFolder)
+    {
+        if (hasPrompt || needsFolder) return RowState.NeedsYou;
+        switch (t.Session?.State)
+        {
+            case "NeedsYou": return RowState.NeedsYou;
+            case "Running": return RowState.Running;
+            case "Queued": return RowState.Queued;
+            case "Finished": return RowState.Finished;
+            case "Failed": return RowState.Failed;
+        }
+        return string.IsNullOrEmpty(t.SessionID) ? RowState.NotStarted : RowState.RanBefore;
+    }
+
+    static int Rank(RowState s) => s switch
+    {
+        RowState.NeedsYou => 0,
+        RowState.Running or RowState.Queued => 1,
+        RowState.NotStarted => 2,
+        _ => 3,
+    };
+
+    public static IReadOnlyList<TaskItem> ForTab(IEnumerable<TaskItem> all, string section, Func<TaskItem, RowState> state) =>
+        all.Where(t => !t.Done && t.Section == section).OrderBy(t => Rank(state(t))).ToList(); // OrderBy is stable
+
+    public static IReadOnlyList<RowAction> ActionsFor(RowState s, string section) => s switch
+    {
+        RowState.NotStarted => section switch
+        {
+            "Inbox" => new[] { RowAction.Start, RowAction.Keep, RowAction.Backlog, RowAction.Delete },
+            "Backlog" => new[] { RowAction.Start, RowAction.Activate, RowAction.Delete },
+            _ => new[] { RowAction.Start, RowAction.Done, RowAction.Backlog, RowAction.Delete },
+        },
+        RowState.Queued or RowState.Running or RowState.NeedsYou => new[] { RowAction.Watch, RowAction.Stop },
+        _ => new[] { RowAction.Resume, RowAction.Start, RowAction.Done, RowAction.Delete },
+    };
+
+    public static string? MonoLine(TaskItem t, RowState s) => s switch
+    {
+        RowState.Running or RowState.NeedsYou => t.Session?.LastLine,
+        RowState.Finished or RowState.Failed => string.IsNullOrEmpty(t.Session?.Result) ? t.Result : t.Session!.Result,
+        RowState.RanBefore => string.IsNullOrEmpty(t.Result) ? "Ran before · result unknown" : t.Result,
+        _ => null,
+    };
+
+    const int Max = 160;
+
+    public static string PromptSummary(PermissionRequest p)
+    {
+        string? key = p.ToolName switch { "Bash" => "command", "Write" => "file_path", "WebFetch" => "url", _ => null };
+        string text;
+        if (key != null && p.Input.ValueKind == JsonValueKind.Object
+            && p.Input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String)
+            text = v.GetString()!;
+        else
+            text = p.Input.GetRawText();
+        var s = $"{p.ToolName}: {text}";
+        return s.Length <= Max ? s : s[..(Max - 1)] + "…";
+    }
+}
