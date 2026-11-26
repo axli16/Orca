@@ -410,7 +410,11 @@ func (d *daemon) start(id, prompt, mode string) error {
 	if err != nil {
 		return err
 	}
-	return d.store.SetSession(id, sess.SessionID)
+	if err := d.store.SetSession(id, sess.SessionID); err != nil {
+		// The session is running; only the Tasks.md record is missing.
+		fmt.Fprintf(os.Stderr, "orcad: record session for %s: %v\n", id, err)
+	}
+	return nil
 }
 
 func (d *daemon) open(id string) error {
