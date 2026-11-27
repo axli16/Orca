@@ -25,6 +25,16 @@ public class RowsTests
     }
 
     [Fact]
+    public void FolderRequestRowKeepsItsOwnActions()
+    {
+        var t = T();
+        Assert.Equal(RowState.NeedsYou, Rows.Classify(t, false, true)); // dot and order
+        Assert.Equal(new[] { RowAction.Start, RowAction.Done, RowAction.Backlog, RowAction.Delete }, Rows.ActionsFor(t, false));
+        Assert.Equal(new[] { RowAction.Resume, RowAction.Start, RowAction.Done, RowAction.Delete }, Rows.ActionsFor(T(s: S("Failed")), false));
+        Assert.Equal(new[] { RowAction.Watch, RowAction.Stop }, Rows.ActionsFor(T(), true)); // a prompt still means a live session
+    }
+
+    [Fact]
     public void ClassifyNoSession()
     {
         Assert.Equal(RowState.RanBefore, Rows.Classify(T(sid: "abc"), false, false));

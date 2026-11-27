@@ -68,7 +68,7 @@ public partial class TaskListView : UserControl
         {
             if (!_rows.TryGetValue(t.ID, out var row))
             {
-                row = new TaskRow(_actions);
+                row = new TaskRow(_state, _actions);
                 row.StartRequested += task => StartRequested?.Invoke(task);
                 _rows[t.ID] = row;
             }
@@ -91,7 +91,7 @@ public partial class TaskListView : UserControl
 
     void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
-    void OnResumeSync(object sender, RoutedEventArgs e) => _ = _actions.ResumeSyncAsync();
+    void OnResumeSync(object sender, RoutedEventArgs e) => _ = StateTasks.ObserveAsync(_state, _actions.ResumeSyncAsync());
 
     void OnErrorClick(object sender, MouseButtonEventArgs e) => _state.SetError(null);
 

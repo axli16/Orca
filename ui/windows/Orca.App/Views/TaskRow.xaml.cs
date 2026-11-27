@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ public partial class TaskRow : UserControl
     static readonly Brush RingFill = Frozen("#24242e"), Ring = Frozen("#4a4a56"), DimDot = Frozen("#3a3a44");
     static readonly Effect RunGlow = Glow(10, 0.6), NeedGlow = Glow(12, 0.7), GoGlow = Glow(10, 0.45);
 
+    readonly AppState _state;
     readonly TaskActions _actions;
     TaskItem _task = null!;
     PermissionRequest? _prompt;
@@ -25,8 +27,9 @@ public partial class TaskRow : UserControl
 
     public event Action<TaskItem>? StartRequested;
 
-    public TaskRow(TaskActions actions)
+    public TaskRow(AppState state, TaskActions actions)
     {
+        _state = state;
         _actions = actions;
         InitializeComponent();
         MouseEnter += (_, _) => UpdateHover();
@@ -67,7 +70,7 @@ public partial class TaskRow : UserControl
         Folder.Visibility = needsFolder ? Visibility.Visible : Visibility.Collapsed;
         FolderProject.Text = t.Project;
 
-        var acts = Rows.ActionsFor(s, t.Section);
+        var acts = Rows.ActionsFor(t, prompts is { Count: > 0 });
         if (!acts.SequenceEqual(_shown)) BuildActions(acts);
     }
 
@@ -136,11 +139,11 @@ public partial class TaskRow : UserControl
         switch (a)
         {
             case RowAction.Start: StartRequested?.Invoke(_task); break;
-            case RowAction.Done: Run(_actions.DoneAsync(id)); break;
-            case RowAction.Backlog: Run(_actions.MoveAsync(id, "Backlog")); break;
-            case RowAction.Keep or RowAction.Activate: Run(_actions.MoveAsync(id, "Active")); break;
-            case RowAction.Watch or RowAction.Resume: Run(_actions.OpenAsync(id)); break;
-            case RowAction.Stop: Run(_actions.StopAsync(id)); break;
+            case RowAction.Done: Guard(Acts, () => _actions.DoneAsync(id)); break;
+            case RowAction.Backlog: Guard(Acts, () => _actions.MoveAsync(id, "Backlog")); break;
+            case RowAction.Keep or RowAction.Activate: Guard(Acts, () => _actions.MoveAsync(id, "Active")); break;
+            case RowAction.Watch or RowAction.Resume: Guard(Acts, () => _actions.OpenAsync(id)); break;
+            case RowAction.Stop: Guard(Acts, () => _actions.StopAsync(id)); break;
             case RowAction.Delete when _confirm == null:
                 GoldFace(_delete!);
                 Acts.Children[^1].Visibility = Visibility.Visible;
@@ -150,7 +153,7 @@ public partial class TaskRow : UserControl
                 break;
             case RowAction.Delete:
                 EndConfirm();
-                Run(_actions.DeleteAsync(id));
+                Guard(Acts, () => _actions.DeleteAsync(id));
                 break;
         }
     }
@@ -165,32 +168,33 @@ public partial class TaskRow : UserControl
         Acts.Children[^1].Visibility = Visibility.Collapsed;
     }
 
-    // Actions never throw; the buttons stay disabled until the call returns so a double click sends once.
-    async void Run(Task call)
+    // The buttons stay disabled until the call returns, so a double click sends once. TaskActions only
+    // catches OrcadException; anything else lands on the error line instead of crashing an async void.
+    async void Guard(UIElement buttons, Func<Task> work)
     {
-        Acts.IsEnabled = false;
-        await call;
-        Acts.IsEnabled = true;
+        buttons.IsEnabled = false;
+        try { await work(); }
+        catch (Exception e)
+        {
+            Trace.WriteLine($"Orca: row action failed: {e}");
+            _state.SetError(e.Message);
+        }
+        finally { buttons.IsEnabled = true; }
     }
 
-    async void OnAnswer(bool allow)
+    void OnAnswer(bool allow)
     {
-        if (_prompt == null) return;
-        PromptButtons.IsEnabled = false;
-        await _actions.AnswerAsync(_prompt, allow);
-        PromptButtons.IsEnabled = true;
+        if (_prompt is { } p) Guard(PromptButtons, () => _actions.AnswerAsync(p, allow));
     }
 
     void OnDeny(object sender, RoutedEventArgs e) => OnAnswer(false);
     void OnAllow(object sender, RoutedEventArgs e) => OnAnswer(true);
 
-    async void OnChooseFolder(object sender, RoutedEventArgs e)
+    void OnChooseFolder(object sender, RoutedEventArgs e) => Guard(FolderButton, async () =>
     {
-        if (Window.GetWindow(this) is not PanelWindow panel || panel.PickFolder() is not { } folder) return;
-        FolderButton.IsEnabled = false;
-        await _actions.ChooseFolderAsync(_task.ID, folder);
-        FolderButton.IsEnabled = true;
-    }
+        if (Window.GetWindow(this) is PanelWindow panel && panel.PickFolder() is { } folder)
+            await _actions.ChooseFolderAsync(_task.ID, folder);
+    });
 
     void UpdateHover()
     {

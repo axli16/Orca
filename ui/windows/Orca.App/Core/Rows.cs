@@ -45,6 +45,9 @@ public static class Rows
         _ => new[] { RowAction.Resume, RowAction.Start, RowAction.Done, RowAction.Delete },
     };
 
+    // A folder request has no session to watch or stop, so a row's actions ignore it; its dot and order still say NeedsYou.
+    public static IReadOnlyList<RowAction> ActionsFor(TaskItem t, bool hasPrompt) => ActionsFor(Classify(t, hasPrompt, false), t.Section);
+
     public static string? MonoLine(TaskItem t, RowState s) => s switch
     {
         RowState.Running or RowState.NeedsYou => t.Session?.LastLine,
