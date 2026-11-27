@@ -60,14 +60,22 @@ public static class Rows
 
     public static string PromptSummary(PermissionRequest p)
     {
-        string? key = p.ToolName switch { "Bash" => "command", "Write" or "Edit" or "Read" => "file_path", "WebFetch" => "url", _ => null };
-        string text;
-        if (key != null && p.Input.ValueKind == JsonValueKind.Object
-            && p.Input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String)
-            text = v.GetString()!;
-        else
-            text = p.Input.ValueKind == JsonValueKind.Undefined ? "{}" : p.Input.GetRawText();
-        var s = $"{p.ToolName}: {text}";
+        var s = $"{p.ToolName}: {PromptText(p)}";
         return s.Length <= Max ? s : s[..(Max - 1)] + "…";
     }
+
+    // The full, untruncated request for the tooltip: the same field PromptSummary picks, or the indented Input JSON.
+    public static string PromptDetail(PermissionRequest p)
+    {
+        if (PromptKey(p.ToolName) is { } key && Field(p, key) is { } v) return v;
+        return p.Input.ValueKind == JsonValueKind.Undefined ? "{}" : JsonSerializer.Serialize(p.Input, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    static string? PromptKey(string tool) => tool switch { "Bash" => "command", "Write" or "Edit" or "Read" => "file_path", "WebFetch" => "url", _ => null };
+
+    static string? Field(PermissionRequest p, string key) =>
+        p.Input.ValueKind == JsonValueKind.Object && p.Input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    static string PromptText(PermissionRequest p) =>
+        PromptKey(p.ToolName) is { } key && Field(p, key) is { } v ? v : p.Input.ValueKind == JsonValueKind.Undefined ? "{}" : p.Input.GetRawText();
 }

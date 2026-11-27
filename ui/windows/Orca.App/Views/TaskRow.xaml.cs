@@ -63,6 +63,7 @@ public partial class TaskRow : UserControl
             var head = _prompt.ToolName + ": ";
             PromptTool.Text = summary.StartsWith(head) ? head : "";
             PromptArg.Text = summary[PromptTool.Text.Length..];
+            PromptText.ToolTip = Rows.PromptDetail(_prompt);
             PromptMore.Text = prompts!.Count > 1 ? $"+{prompts.Count - 1} more" : "";
             PromptMore.Visibility = prompts.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         }

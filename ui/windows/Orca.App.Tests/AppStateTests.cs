@@ -98,6 +98,19 @@ public class AppStateTests
     }
 
     [Fact]
+    public async Task ReconnectClearsStaleError()
+    {
+        var (f, s) = Make();
+        await s.OnConnectedAsync().WaitAsync(T);
+        f.Handler = (_, _) => throw new Ipc.OrcadException("disconnected");
+        await new TaskActions(f, s).DoneAsync("a").WaitAsync(T);
+        Assert.Equal("disconnected", s.LastError);
+        f.Handler = (op, _) => Task.FromResult(op == "tasks.list" ? FakeOrcad.Json("[]") : FakeOrcad.Json("{\"default_mode\":\"ask\"}"));
+        await s.OnConnectedAsync().WaitAsync(T);
+        Assert.Null(s.LastError);
+    }
+
+    [Fact]
     public async Task DisconnectClearsPrompts()
     {
         var (_, s) = Make();

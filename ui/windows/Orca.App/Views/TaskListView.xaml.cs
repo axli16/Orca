@@ -45,9 +45,6 @@ public partial class TaskListView : UserControl
         var (syncOk, syncMessage) = _state.Sync;
         Banner.Visibility = online && !syncOk ? Visibility.Visible : Visibility.Collapsed;
         BannerText.Text = syncMessage;
-        ErrorLine.Visibility = online && !string.IsNullOrEmpty(_state.LastError) ? Visibility.Visible : Visibility.Collapsed;
-        ErrorLine.Text = _state.LastError;
-        ErrorLine.ToolTip = _state.LastError;
         if (!online) return;
 
         foreach (var tab in new[] { TabActive, TabInbox, TabBacklog })
@@ -93,7 +90,6 @@ public partial class TaskListView : UserControl
 
     void OnResumeSync(object sender, RoutedEventArgs e) => _ = StateTasks.ObserveAsync(_state, _actions.ResumeSyncAsync());
 
-    void OnErrorClick(object sender, MouseButtonEventArgs e) => _state.SetError(null);
 
     void OnStartOrcad(object sender, RoutedEventArgs e)
     {

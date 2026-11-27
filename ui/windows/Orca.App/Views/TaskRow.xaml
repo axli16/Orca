@@ -16,7 +16,7 @@
                            TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                 <StackPanel x:Name="Prompt" Margin="0,4,0,0">
                     <!-- At most 2 lines: PromptSummary caps characters, not lines -->
-                    <TextBlock TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight"
+                    <TextBlock x:Name="PromptText" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight"
                                LineHeight="17" MaxHeight="34" Foreground="#c8c8d0">
                         <Run x:Name="PromptTool"/><Run x:Name="PromptArg" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
                                                         Foreground="{StaticResource TextPrimary}"/>

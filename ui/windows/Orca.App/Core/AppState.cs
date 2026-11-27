@@ -51,7 +51,7 @@ public sealed class AppState
         Apply(() => Connected = true);
         await RefreshTasksAsync();
         var settings = Deserialize<OrcaSettings>(await _orcad.RequestAsync("settings.get"));
-        Apply(() => Settings = settings);
+        Apply(() => { Settings = settings; LastError = null; }); // a stale "disconnected" must not outlive the reconnect
     }
 
     public void OnDisconnected() => Apply(() =>

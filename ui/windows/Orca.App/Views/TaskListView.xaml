@@ -74,10 +74,6 @@
             </StackPanel>
         </Border>
 
-        <!-- Last error: click to dismiss -->
-        <TextBlock x:Name="ErrorLine" Grid.Row="2" Margin="36,0,16,8" FontSize="11.5" Foreground="#CCE0414B"
-                   TextTrimming="CharacterEllipsis" Cursor="Hand" Visibility="Collapsed" MouseLeftButtonUp="OnErrorClick"/>
-
         <ScrollViewer x:Name="Scroller" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Margin="26,0,8,12" Focusable="False">
             <Grid>

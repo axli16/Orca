@@ -3,6 +3,3 @@ orcad/bin/
 ui/windows/**/bin/
 ui/windows/**/obj/
 ui/windows/dist/
-ui/windows/**/bin/
-ui/windows/**/obj/
-ui/windows/dist/

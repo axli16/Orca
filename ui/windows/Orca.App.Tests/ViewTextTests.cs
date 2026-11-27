@@ -5,7 +5,7 @@ namespace Orca.App.Tests;
 public class ViewTextTests
 {
     [Fact]
-    public void AskLine() => Assert.Equal("Ask: every tool use waits for your Allow.", ViewText.ModeLine("ask", new[] { "git" }));
+    public void AskLine() => Assert.Equal("Ask: edits, commands and web access wait for your Allow.", ViewText.ModeLine("ask", new[] { "git" }));
 
     [Fact]
     public void AutoLineJoinsTools() =>

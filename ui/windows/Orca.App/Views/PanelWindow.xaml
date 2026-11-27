@@ -14,9 +14,15 @@
         </Border>
         <Border x:Name="Card" CornerRadius="18" Background="{StaticResource PanelFill}"
                 BorderBrush="{StaticResource PanelEdge}" BorderThickness="1" ClipToBounds="True">
-            <ContentControl x:Name="Host" Focusable="False">
-                <ContentControl.RenderTransform><TranslateTransform x:Name="Slide"/></ContentControl.RenderTransform>
-            </ContentControl>
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <!-- Last error, shared by every view: click to dismiss -->
+                <TextBlock x:Name="ErrorLine" Margin="36,12,16,0" FontSize="11.5" Foreground="#CCE0414B"
+                           TextTrimming="CharacterEllipsis" Cursor="Hand" Visibility="Collapsed" MouseLeftButtonUp="OnErrorClick"/>
+                <ContentControl x:Name="Host" Grid.Row="1" Focusable="False">
+                    <ContentControl.RenderTransform><TranslateTransform x:Name="Slide"/></ContentControl.RenderTransform>
+                </ContentControl>
+            </Grid>
         </Border>
     </Grid>
 </Window>

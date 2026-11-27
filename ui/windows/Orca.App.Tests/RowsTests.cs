@@ -110,6 +110,31 @@ public class RowsTests
         Assert.Equal("Grep: {\"pattern\":\"x\",\"path\":\"src\"}", Rows.PromptSummary(P("Grep", "{\"pattern\":\"x\",\"path\":\"src\"}")));
 
     [Fact]
+    public void PromptDetailFullFields()
+    {
+        var long_ = new string('c', 500);
+        Assert.Equal(long_, Rows.PromptDetail(P("Bash", "{\"command\":\"" + long_ + "\"}")));
+        Assert.Equal("C:\\x.txt", Rows.PromptDetail(P("Write", "{\"file_path\":\"C:\\\\x.txt\",\"content\":\"z\"}")));
+        Assert.Equal("https://a", Rows.PromptDetail(P("WebFetch", "{\"url\":\"https://a\"}")));
+    }
+
+    [Fact]
+    public void PromptDetailOtherToolIsIndentedJson()
+    {
+        var d = Rows.PromptDetail(P("Grep", "{\"pattern\":\"x\"}"));
+        Assert.Contains("\"pattern\": \"x\"", d);
+        Assert.Contains("\n", d);
+        Assert.Equal("[]", Rows.PromptDetail(P("Bash", "[]")));
+    }
+
+    [Fact]
+    public void PromptDetailMissingInput()
+    {
+        var p = JsonSerializer.Deserialize<PermissionRequest>("{\"ID\":\"p\",\"TaskID\":\"t\",\"ToolName\":\"Bash\"}")!;
+        Assert.Equal("{}", Rows.PromptDetail(p));
+    }
+
+    [Fact]
     public void PromptSummaryMissingInput()
     {
         var p = JsonSerializer.Deserialize<PermissionRequest>("{\"ID\":\"p\",\"TaskID\":\"t\",\"ToolName\":\"Bash\"}")!;

@@ -26,7 +26,7 @@ public class StateTasksTests
         var run = StateTasks.ConnectAsync(s, TimeSpan.FromMilliseconds(50));
         fail = false;
         await run.WaitAsync(T);
-        Assert.Equal("down", s.LastError);
+        Assert.Null(s.LastError); // the successful retry clears it
         Assert.Equal(2, f.Count("tasks.list"));
         Assert.NotNull(s.Settings);
     }

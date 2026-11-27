@@ -73,7 +73,7 @@ Edit it with the daemon stopped. Fields:
 | `project_folders` | `{}` | Project name to working folder, for projects outside `repos_root` |
 | `ollama_url` | `http://100.93.71.27:11434` | Ollama server |
 | `ollama_model` | `gemma4:e4b` | Ollama model |
-| `default_mode` | `ask` | `ask`: every tool use needs your approval. `auto`: `acceptEdits` plus `auto_allowed_tools`; anything else still asks |
+| `default_mode` | `ask` | `ask`: edits, commands and web access need your approval. `auto`: `acceptEdits` plus `auto_allowed_tools`; anything else still asks |
 | `skip_mode_picker` | `false` | Tells the UI to use `default_mode` without asking |
 | `auto_allowed_tools` | `["Read","Grep","Glob"]` | Tools allowed without a prompt in `auto` mode |
 | `git_sync` | `true` | Commit, pull and push orcad's own `Tasks.md` edits |

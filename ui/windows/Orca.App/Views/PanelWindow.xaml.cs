@@ -16,6 +16,7 @@ public partial class PanelWindow : Window
     const double Shadow = 40, ShadowBottom = 84; // transparent margins around the visible panel, as in the XAML
     static readonly Duration Fast = TimeSpan.FromMilliseconds(150);
 
+    readonly AppState _state;
     readonly TaskListView _list;
     readonly StartView _start;
     readonly SettingsView _settings;
@@ -25,6 +26,8 @@ public partial class PanelWindow : Window
     public PanelWindow(AppState state, TaskActions actions)
     {
         InitializeComponent();
+        _state = state;
+        state.Changed += RefreshError;
         SourceInitialized += (_, _) =>
         {
             // Tool window: no Alt+Tab entry. Unlike the icon it activates, so it gets Esc and focus.
@@ -44,6 +47,17 @@ public partial class PanelWindow : Window
         KeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; ClosePanel(); } };
         SizeChanged += (_, _) => { if (IsVisible) Place(); };
     }
+
+    // The list's offline panel already shows the error itself.
+    void RefreshError()
+    {
+        var show = !string.IsNullOrEmpty(_state.LastError) && !(Host.Content == _list && !_state.Connected);
+        ErrorLine.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ErrorLine.Text = _state.LastError;
+        ErrorLine.ToolTip = _state.LastError;
+    }
+
+    void OnErrorClick(object sender, MouseButtonEventArgs e) => _state.SetError(null);
 
     public bool IsOpen => IsVisible && !_closing;
 
@@ -84,6 +98,7 @@ public partial class PanelWindow : Window
         FrameworkElement next = v switch { PanelView.Start => _start, PanelView.Settings => _settings, _ => _list };
         if (Host.Content == next) return;
         Host.Content = next;
+        RefreshError();
         if (!IsOpen) { Slide.BeginAnimation(TranslateTransform.XProperty, null); return; }
         // Start and Settings slide in from the right; Back slides the list in from the left.
         Slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(v == PanelView.List ? -16 : 16, 0, Fast) { EasingFunction = new CubicEase() });
