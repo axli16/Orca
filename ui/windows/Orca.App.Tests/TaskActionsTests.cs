@@ -132,4 +132,15 @@ public class TaskActionsTests
         Assert.Equal("settings unavailable", s.LastError);
         Assert.Equal(0, f.Count("settings.set"));
     }
+
+    [Fact]
+    public async Task LoadSettingsReturnsFreshAndFailureSetsError()
+    {
+        var (f, s, a) = await Make();
+        Assert.Equal("auto", (await a.LoadSettingsAsync().WaitAsync(T))!.DefaultMode);
+        Assert.Equal(1, f.Count("settings.get"));
+        f.Handler = (_, _) => throw new OrcadException("nope");
+        Assert.Null(await a.LoadSettingsAsync().WaitAsync(T));
+        Assert.Equal("nope", s.LastError);
+    }
 }

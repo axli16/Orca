@@ -63,6 +63,18 @@ public sealed class TaskActions
         _state.RemovePrompt(p);
     });
 
+    // Fresh settings.get for the editor; null (with LastError set) when orcad refuses.
+    public async Task<OrcaSettings?> LoadSettingsAsync()
+    {
+        try
+        {
+            var s = AppState.Deserialize<OrcaSettings>(await _orcad.RequestAsync("settings.get"));
+            _state.SetError(null);
+            return s;
+        }
+        catch (OrcadException e) { _state.SetError(e.Message); return null; }
+    }
+
     public Task SaveSettingsAsync(OrcaSettings original, OrcaSettings edited) => Run(async () =>
     {
         var fresh = AppState.Deserialize<OrcaSettings>(await _orcad.RequestAsync("settings.get"))

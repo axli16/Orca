@@ -1,7 +1,47 @@
 <UserControl x:Class="Orca.App.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Placeholder: Task 7 builds this view. -->
-    <Button Style="{StaticResource LinkButton}" FontSize="12" Margin="70,14,16,14" HorizontalAlignment="Left"
-            Content="&#8249; Back" Click="OnBack"/>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Button x:Name="BackButton" Style="{StaticResource LinkButton}" FontSize="12" Margin="70,14,16,8" HorizontalAlignment="Left"
+                Content="&#8249; Back" AutomationProperties.Name="Back" Click="OnBack"/>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,8,0">
+            <Grid>
+                <StackPanel x:Name="Main" Margin="36,0,8,16" IsEnabled="False">
+                    <StackPanel x:Name="Fields"/>
+                    <TextBlock Style="{StaticResource SectionLabel}" Text="D E F A U L T   M O D E"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="AskMode" GroupName="DefaultMode" Content="Ask" Style="{StaticResource SegButton}" AutomationProperties.Name="Default mode Ask"/>
+                        <RadioButton x:Name="AutoMode" GroupName="DefaultMode" Content="Auto" Style="{StaticResource SegButton}" AutomationProperties.Name="Default mode Auto"/>
+                    </StackPanel>
+                    <CheckBox x:Name="SkipPicker" Style="{StaticResource SwitchToggle}" Content="Skip the mode picker" Margin="0,12,0,0" AutomationProperties.Name="Skip the mode picker"/>
+                    <CheckBox x:Name="GitSync" Style="{StaticResource SwitchToggle}" Content="Sync vault with git" Margin="0,10,0,0" AutomationProperties.Name="Sync vault with git"/>
+                    <TextBlock Style="{StaticResource SectionLabel}" Text="A U T O   A L L O W S"/>
+                    <TextBox x:Name="AutoTools" Style="{StaticResource FieldBox}" AutomationProperties.Name="Auto allows"/>
+                    <Button Style="{StaticResource LinkButton}" Content="Project folders &#8250;" HorizontalAlignment="Left" Margin="0,14,0,0"
+                            Foreground="{StaticResource TextBody}" AutomationProperties.Name="Project folders" Click="OnProjectFolders"/>
+                    <TextBlock Text="Vault paths and Ollama apply after orcad restarts." Margin="0,14,0,0" TextWrapping="Wrap"
+                               FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource MonoText}"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                        <Button Style="{StaticResource PlainButton}" Content="Cancel" AutomationProperties.Name="Cancel" Click="OnBack"/>
+                        <Button x:Name="SaveButton" Style="{StaticResource GoldButton}" Content="Save" Margin="8,0,0,0"
+                                AutomationProperties.Name="Save settings" Click="OnSave"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Sub-list: project to folder -->
+                <StackPanel x:Name="Folders" Margin="36,0,8,16" Visibility="Collapsed">
+                    <TextBlock Text="Project folders" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,6"/>
+                    <StackPanel x:Name="FolderRows"/>
+                    <TextBlock x:Name="NoFolders" Text="No project has a folder yet." FontSize="12" Foreground="{StaticResource TextMuted}"/>
+                    <Button Style="{StaticResource PlainButton}" Content="Done" HorizontalAlignment="Right" Margin="0,14,0,0"
+                            AutomationProperties.Name="Done with project folders" Click="OnFoldersDone"/>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

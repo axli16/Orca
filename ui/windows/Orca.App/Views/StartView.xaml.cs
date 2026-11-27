@@ -1,13 +1,98 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
+using Orca.App.Core;
 
 namespace Orca.App.Views;
 
 public partial class StartView : UserControl
 {
+    readonly AppState _state;
+    readonly TaskActions _actions;
+    CancellationTokenSource? _cts;
+    TaskItem? _task;
+
     public event Action? Back;
 
-    public StartView() => InitializeComponent();
+    public StartView(AppState state, TaskActions actions)
+    {
+        _state = state;
+        _actions = actions;
+        InitializeComponent();
+        Spin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
+            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever });
+    }
 
-    void OnBack(object sender, RoutedEventArgs e) => Back?.Invoke();
+    public void SetIconOnRight(bool right) =>
+        BackButton.Margin = right ? new Thickness(16, 14, 70, 8) : new Thickness(70, 14, 16, 8);
+
+    // Cancels a prompt that is still being built (Back, Cancel, closing the panel).
+    public void Cancel()
+    {
+        _cts?.Cancel();
+        _cts = null;
+    }
+
+    public async void Begin(TaskItem t)
+    {
+        Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _task = t;
+        ProjectLabel.Text = string.Join(' ', t.Project.ToUpperInvariant().ToCharArray());
+        TaskText.Text = t.Text;
+        Busy.Visibility = Visibility.Visible;
+        Editor.Visibility = Visibility.Collapsed;
+        try
+        {
+            var reply = await _actions.BeginStartAsync(t.ID, cts.Token);
+            if (reply == null || cts != _cts) return; // cancelled
+            if (reply.SkipPicker)
+            {
+                _cts = null;
+                await _actions.StartAsync(t.ID, reply.Prompt, reply.Mode);
+                Back?.Invoke();
+                return;
+            }
+            PromptBox.Text = reply.Prompt;
+            (reply.Mode == "auto" ? AutoMode : AskMode).IsChecked = true;
+            Busy.Visibility = Visibility.Collapsed;
+            Editor.Visibility = Visibility.Visible;
+            PromptBox.Focus();
+        }
+        catch (Exception e)
+        {
+            Trace.WriteLine($"Orca: start flow failed: {e}");
+            _state.SetError(e.Message);
+            if (cts == _cts) Back?.Invoke();
+        }
+    }
+
+    string Mode => AutoMode.IsChecked == true ? "auto" : "ask";
+
+    void OnMode(object sender, RoutedEventArgs e) =>
+        ModeLine.Text = ViewText.ModeLine(Mode, _state.Settings?.AutoAllowedTools ?? new());
+
+    void OnBack(object sender, RoutedEventArgs e)
+    {
+        Cancel();
+        Back?.Invoke();
+    }
+
+    async void OnStart(object sender, RoutedEventArgs e)
+    {
+        if (_task is not { } t) return;
+        Buttons.IsEnabled = false;
+        try
+        {
+            await _actions.StartAsync(t.ID, PromptBox.Text, Mode);
+            Back?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"Orca: start failed: {ex}");
+            _state.SetError(ex.Message);
+        }
+        finally { Buttons.IsEnabled = true; }
+    }
 }

@@ -17,8 +17,8 @@ public partial class PanelWindow : Window
     static readonly Duration Fast = TimeSpan.FromMilliseconds(150);
 
     readonly TaskListView _list;
-    readonly StartView _start = new();
-    readonly SettingsView _settings = new();
+    readonly StartView _start;
+    readonly SettingsView _settings;
     Rect _icon, _area;
     bool _closing, _inDialog;
 
@@ -33,7 +33,9 @@ public partial class PanelWindow : Window
             NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE, (IntPtr)(ex | NativeMethods.WS_EX_TOOLWINDOW));
         };
         _list = new TaskListView(state, actions);
-        _list.StartRequested += _ => ShowView(PanelView.Start);
+        _start = new StartView(state, actions);
+        _settings = new SettingsView(state, actions);
+        _list.StartRequested += t => { _start.Begin(t); ShowView(PanelView.Start); };
         _list.SettingsRequested += () => ShowView(PanelView.Settings);
         _start.Back += () => ShowView(PanelView.List);
         _settings.Back += () => ShowView(PanelView.List);
@@ -71,11 +73,13 @@ public partial class PanelWindow : Window
     {
         if (!IsOpen) return;
         _closing = true;
+        _start.Cancel();
         Animate(1, 0, 1, 0.96, () => { if (_closing) Hide(); });
     }
 
     public void ShowView(PanelView v)
     {
+        if (v == PanelView.Settings) _settings.Open(); // fresh settings.get on every open, even if already shown
         FrameworkElement next = v switch { PanelView.Start => _start, PanelView.Settings => _settings, _ => _list };
         if (Host.Content == next) return;
         Host.Content = next;
@@ -92,11 +96,14 @@ public partial class PanelWindow : Window
     }
 
     // Keeps the panel open while a modal picker owns the focus.
-    internal string? PickFolder()
+    internal string? PickFolder() => Pick(() => { var d = new OpenFolderDialog(); return d.ShowDialog(this) == true ? d.FolderName : null; });
+
+    internal string? PickFile() => Pick(() => { var d = new OpenFileDialog(); return d.ShowDialog(this) == true ? d.FileName : null; });
+
+    string? Pick(Func<string?> show)
     {
-        var d = new OpenFolderDialog();
         _inDialog = true;
-        try { return d.ShowDialog(this) == true ? d.FolderName : null; }
+        try { return show(); }
         finally { _inDialog = false; }
     }
 
@@ -106,7 +113,10 @@ public partial class PanelWindow : Window
         var r = Placement.PlacePanel(_icon, size, _area);
         Left = r.X - Shadow;
         Top = r.Y - Shadow;
-        _list.SetIconOnRight(_icon.X + _icon.Width / 2 > r.X + r.Width / 2);
+        var right = _icon.X + _icon.Width / 2 > r.X + r.Width / 2;
+        _list.SetIconOnRight(right);
+        _start.SetIconOnRight(right);
+        _settings.SetIconOnRight(right);
         // Open and close scale around the icon's centre, relative to the visible panel.
         if (r.Width > 0 && r.Height > 0)
             Root.RenderTransformOrigin = new Point(
