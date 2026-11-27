@@ -2,6 +2,7 @@
 package vaultgit
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -67,8 +68,15 @@ func (s *Syncer) Resume() {
 }
 
 func (s *Syncer) git(args ...string) (string, error) {
-	out, err := exec.Command("git", append([]string{"-C", s.repo}, args...)...).CombinedOutput()
-	return strings.TrimSpace(string(out)), err
+	cmd := exec.Command("git", append([]string{"-C", s.repo}, args...)...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output() // stdout only: stderr warnings must not parse as file names
+	if err != nil {
+		// errors carry stdout then stderr so lastLine reports git's own message
+		return strings.TrimSpace(strings.TrimSpace(string(out)) + "\n" + strings.TrimSpace(stderr.String())), err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 // Flush commits the pending paths, fetches and rebases onto origin/main, and

@@ -305,3 +305,17 @@ func TestRefusesWithUnmergedPaths(t *testing.T) {
 		t.Fatal("commit created or origin changed")
 	}
 }
+
+// Real vaults have core.autocrlf=true; git then warns on stderr about dirty LF files.
+func TestWarningsDoNotPauseSync(t *testing.T) {
+	_, a, _ := setup(t)
+	git(t, a, "config", "core.autocrlf", "true")
+	rel := "10_Projects/Orca/Tasks.md"
+	write(t, filepath.Join(a, "other.md"), "dirty LF\n")
+	write(t, filepath.Join(a, rel), "from A\n")
+	s := New(a, time.Hour, nil)
+	s.Changed(rel)
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+}
