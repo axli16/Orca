@@ -26,7 +26,7 @@ public class TaskActionsTests
     {
         var (_, s, a) = await Make((op, _) => throw new OrcadException("task a already Running"));
         int changed = 0; s.Changed += () => changed++;
-        await a.StartAsync("a", "p", "ask").WaitAsync(T);
+        Assert.False(await a.StartAsync("a", "p", "ask").WaitAsync(T));
         Assert.Equal("task a already Running", s.LastError);
         Assert.True(changed > 0);
     }
@@ -74,7 +74,7 @@ public class TaskActionsTests
             if (op == "task.start" && first) { first = false; throw new OrcadException("needs folder"); }
             return Task.FromResult<JsonElement?>(null);
         });
-        await a.StartAsync("a", "do it", "auto").WaitAsync(T);
+        Assert.True(await a.StartAsync("a", "do it", "auto").WaitAsync(T));
         Assert.Contains("a", s.FolderRequests);
         await a.ChooseFolderAsync("a", "C:\\r").WaitAsync(T);
         Assert.Equal("project.setFolder", f.Calls[1].Op);
@@ -98,7 +98,7 @@ public class TaskActionsTests
         var (f, _, a) = await Make();
         var orig = new OrcaSettings { DefaultMode = "auto" };
         var edited = orig.Clone(); edited.DefaultMode = "ask"; edited.GitSync = true;
-        await a.SaveSettingsAsync(orig, edited).WaitAsync(T);
+        Assert.True(await a.SaveSettingsAsync(orig, edited).WaitAsync(T));
         Assert.Equal(new[] { "settings.get", "settings.set" }, f.Calls.Select(c => c.Op));
         Assert.Contains("\"git_sync\":true", f.Calls[1].Args);
     }
@@ -116,7 +116,7 @@ public class TaskActionsTests
     public async Task ChooseFolderNeedsFolderAgainReaddsRequest()
     {
         var (_, s, a) = await Make((op, _) => op == "task.start" ? throw new OrcadException("needs folder") : Task.FromResult<JsonElement?>(null));
-        await a.StartAsync("a", "p", "ask").WaitAsync(T);
+        Assert.True(await a.StartAsync("a", "p", "ask").WaitAsync(T)); // a folder request still counts as success
         await a.ChooseFolderAsync("a", "C:\r").WaitAsync(T);
         Assert.Null(s.LastError);
         Assert.Contains("a", s.FolderRequests);
@@ -128,7 +128,7 @@ public class TaskActionsTests
         var f = new FakeOrcad();
         var s = new AppState(f, null);
         var a = new TaskActions(f, s);
-        await a.SaveSettingsAsync(new OrcaSettings(), new OrcaSettings()).WaitAsync(T);
+        Assert.False(await a.SaveSettingsAsync(new OrcaSettings(), new OrcaSettings()).WaitAsync(T));
         Assert.Equal("settings unavailable", s.LastError);
         Assert.Equal(0, f.Count("settings.set"));
     }

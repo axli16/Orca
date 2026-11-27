@@ -11,6 +11,7 @@ public partial class StartView : UserControl
     readonly AppState _state;
     readonly TaskActions _actions;
     CancellationTokenSource? _cts;
+    int _gen; // bumped whenever the view is left or reused, so a late await cannot navigate
     TaskItem? _task;
 
     public event Action? Back;
@@ -30,6 +31,7 @@ public partial class StartView : UserControl
     // Cancels a prompt that is still being built (Back, Cancel, closing the panel).
     public void Cancel()
     {
+        _gen++;
         _cts?.Cancel();
         _cts = null;
     }
@@ -38,6 +40,7 @@ public partial class StartView : UserControl
     {
         Cancel();
         var cts = _cts = new CancellationTokenSource();
+        var gen = _gen;
         _task = t;
         ProjectLabel.Text = string.Join(' ', t.Project.ToUpperInvariant().ToCharArray());
         TaskText.Text = t.Text;
@@ -46,14 +49,18 @@ public partial class StartView : UserControl
         try
         {
             var reply = await _actions.BeginStartAsync(t.ID, cts.Token);
-            if (reply == null || cts != _cts) return; // cancelled
+            if (reply == null || gen != _gen) return; // cancelled
             if (reply.SkipPicker)
             {
                 _cts = null;
-                await _actions.StartAsync(t.ID, reply.Prompt, reply.Mode);
-                Back?.Invoke();
-                return;
+                if (await _actions.StartAsync(t.ID, reply.Prompt, reply.Mode))
+                {
+                    if (gen == _gen) Back?.Invoke();
+                    return;
+                }
+                if (gen != _gen) return;
             }
+            // Also the landing spot when a skip-picker start failed: the prompt stays editable.
             PromptBox.Text = reply.Prompt;
             (reply.Mode == "auto" ? AutoMode : AskMode).IsChecked = true;
             Busy.Visibility = Visibility.Collapsed;
@@ -64,7 +71,7 @@ public partial class StartView : UserControl
         {
             Trace.WriteLine($"Orca: start flow failed: {e}");
             _state.SetError(e.Message);
-            if (cts == _cts) Back?.Invoke();
+            if (gen == _gen) Back?.Invoke();
         }
     }
 
@@ -82,17 +89,17 @@ public partial class StartView : UserControl
     async void OnStart(object sender, RoutedEventArgs e)
     {
         if (_task is not { } t) return;
-        Buttons.IsEnabled = false;
+        var gen = _gen;
+        Buttons.IsEnabled = BackButton.IsEnabled = false;
         try
         {
-            await _actions.StartAsync(t.ID, PromptBox.Text, Mode);
-            Back?.Invoke();
+            if (await _actions.StartAsync(t.ID, PromptBox.Text, Mode) && gen == _gen) Back?.Invoke();
         }
         catch (Exception ex)
         {
             Trace.WriteLine($"Orca: start failed: {ex}");
             _state.SetError(ex.Message);
         }
-        finally { Buttons.IsEnabled = true; }
+        finally { Buttons.IsEnabled = BackButton.IsEnabled = true; }
     }
 }

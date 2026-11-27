@@ -25,7 +25,8 @@ public sealed class TaskActions
         }
     }
 
-    public Task StartAsync(string id, string prompt, string mode) => Run(() => StartCore(id, prompt, mode));
+    // True when the call worked, including the needs-folder path (the row then asks for a folder).
+    public Task<bool> StartAsync(string id, string prompt, string mode) => Run(() => StartCore(id, prompt, mode));
 
     async Task StartCore(string id, string prompt, string mode)
     {
@@ -75,7 +76,7 @@ public sealed class TaskActions
         catch (OrcadException e) { _state.SetError(e.Message); return null; }
     }
 
-    public Task SaveSettingsAsync(OrcaSettings original, OrcaSettings edited) => Run(async () =>
+    public Task<bool> SaveSettingsAsync(OrcaSettings original, OrcaSettings edited) => Run(async () =>
     {
         var fresh = AppState.Deserialize<OrcaSettings>(await _orcad.RequestAsync("settings.get"))
             ?? throw new OrcadException("settings unavailable");
@@ -84,9 +85,9 @@ public sealed class TaskActions
         _state.SetSettings(merged);
     });
 
-    async Task Run(Func<Task> act)
+    async Task<bool> Run(Func<Task> act)
     {
-        try { await act(); _state.SetError(null); }
-        catch (OrcadException e) { _state.SetError(e.Message); }
+        try { await act(); _state.SetError(null); return true; }
+        catch (OrcadException e) { _state.SetError(e.Message); return false; }
     }
 }

@@ -74,6 +74,7 @@ public partial class PanelWindow : Window
         if (!IsOpen) return;
         _closing = true;
         _start.Cancel();
+        if (Host.Content == _start) ShowView(PanelView.List); // leaving Start cancels and returns to the list
         Animate(1, 0, 1, 0.96, () => { if (_closing) Hide(); });
     }
 

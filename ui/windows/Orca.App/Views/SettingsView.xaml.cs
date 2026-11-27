@@ -13,6 +13,7 @@ public partial class SettingsView : UserControl
     readonly TaskActions _actions;
     readonly Dictionary<string, TextBox> _text = new();
     OrcaSettings? _original, _edited;
+    readonly Dictionary<string, string> _loaded = new(); // what each box showed on load, to spot real edits
     int _load;
 
     public event Action? Back;
@@ -73,15 +74,15 @@ public partial class SettingsView : UserControl
             if (load != _load || s == null) return;
             _original = s.Clone();
             _edited = s.Clone();
-            _text["vault"].Text = s.VaultPath;
-            _text["repos"].Text = s.ReposRoot;
-            _text["claude"].Text = s.ClaudePath;
-            _text["url"].Text = s.OllamaUrl;
-            _text["model"].Text = s.OllamaModel;
+            Show("vault", s.VaultPath);
+            Show("repos", s.ReposRoot);
+            Show("claude", s.ClaudePath);
+            Show("url", s.OllamaUrl);
+            Show("model", s.OllamaModel);
             (s.DefaultMode == "auto" ? AutoMode : AskMode).IsChecked = true;
             SkipPicker.IsChecked = s.SkipModePicker;
             GitSync.IsChecked = s.GitSync;
-            AutoTools.Text = string.Join(", ", s.AutoAllowedTools);
+            Show("tools", string.Join(", ", s.AutoAllowedTools), AutoTools);
             Main.IsEnabled = true;
         }
         catch (Exception e)
@@ -90,6 +91,14 @@ public partial class SettingsView : UserControl
             _state.SetError(e.Message);
         }
     }
+
+    void Show(string key, string value, TextBox? box = null)
+    {
+        (box ?? _text[key]).Text = value;
+        _loaded[key] = value;
+    }
+
+    bool Changed(string key) => (key == "tools" ? AutoTools : _text[key]).Text != _loaded[key];
 
     void OnBack(object sender, RoutedEventArgs e) => Back?.Invoke();
 
@@ -100,17 +109,17 @@ public partial class SettingsView : UserControl
         try
         {
             var s = _edited; // carries the ProjectFolders edits
-            s.VaultPath = _text["vault"].Text.Trim();
-            s.ReposRoot = _text["repos"].Text.Trim();
-            s.ClaudePath = _text["claude"].Text.Trim();
-            s.OllamaUrl = _text["url"].Text.Trim();
-            s.OllamaModel = _text["model"].Text.Trim();
+            // A field the user did not touch keeps its exact original value (no trimming, no re-parsing).
+            if (Changed("vault")) s.VaultPath = _text["vault"].Text.Trim();
+            if (Changed("repos")) s.ReposRoot = _text["repos"].Text.Trim();
+            if (Changed("claude")) s.ClaudePath = _text["claude"].Text.Trim();
+            if (Changed("url")) s.OllamaUrl = _text["url"].Text.Trim();
+            if (Changed("model")) s.OllamaModel = _text["model"].Text.Trim();
             s.DefaultMode = AutoMode.IsChecked == true ? "auto" : "ask";
             s.SkipModePicker = SkipPicker.IsChecked == true;
             s.GitSync = GitSync.IsChecked == true;
-            s.AutoAllowedTools = ViewText.ParseTools(AutoTools.Text);
-            await _actions.SaveSettingsAsync(_original, s);
-            Back?.Invoke();
+            if (Changed("tools")) s.AutoAllowedTools = ViewText.ParseTools(AutoTools.Text);
+            if (await _actions.SaveSettingsAsync(_original, s)) Back?.Invoke(); // on failure the edits stay on screen
         }
         catch (Exception ex)
         {
