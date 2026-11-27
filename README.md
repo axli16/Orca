@@ -46,7 +46,7 @@ Requires the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotn
 Build both orcad and the UI into `ui/windows/dist`:
 
 ```powershell
-ui\windows\publish.ps1
+powershell -ExecutionPolicy Bypass -File ui\windows\publish.ps1
 ```
 
 Run `ui\windows\dist\Orca.App.exe`. It starts orcad if it is not running.

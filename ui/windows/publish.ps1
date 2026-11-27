@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $dist = Join-Path $here 'dist'
 
+New-Item -ItemType Directory -Force $dist | Out-Null
 Push-Location (Join-Path $here '..\..\orcad')
 try { go build -o (Join-Path $dist 'orcad.exe') ./cmd/orcad } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

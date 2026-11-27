@@ -21,8 +21,9 @@ public partial class StartView : UserControl
         _state = state;
         _actions = actions;
         InitializeComponent();
-        Spin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
-            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever });
+        // Spin only while visible: a running clock keeps WPF rendering.
+        Busy.IsVisibleChanged += (_, _) => Spin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
+            Busy.IsVisible ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever } : null);
     }
 
     public void SetIconOnRight(bool right) =>
