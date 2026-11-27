@@ -1,0 +1,39 @@
+<UserControl x:Class="Orca.App.Views.TaskRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True" IsTabStop="True" FocusVisualStyle="{x:Null}">
+    <Grid Background="Transparent">
+        <!-- The 9 DIP dot, centred on the timeline line at x 10.5 -->
+        <Grid Width="15" Height="15" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3,8,0,0">
+            <Ellipse x:Name="Halo" Fill="#40d4af5f" Visibility="Collapsed"/>
+            <Ellipse x:Name="Dot" Width="9" Height="9"/>
+        </Grid>
+        <Border x:Name="Bg" Margin="20,0,0,0" CornerRadius="10" Padding="8,6,8,10" Background="Transparent">
+            <StackPanel>
+                <TextBlock x:Name="Project" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                <TextBlock x:Name="Body" TextWrapping="Wrap" Foreground="{StaticResource TextPrimary}"/>
+                <TextBlock x:Name="Mono" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource MonoText}"
+                           TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                <StackPanel x:Name="Prompt" Margin="0,4,0,0">
+                    <!-- At most 2 lines: PromptSummary caps characters, not lines -->
+                    <TextBlock TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight"
+                               LineHeight="17" MaxHeight="34" Foreground="#c8c8d0">
+                        <Run x:Name="PromptTool"/><Run x:Name="PromptArg" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                                                        Foreground="{StaticResource TextPrimary}"/>
+                    </TextBlock>
+                    <TextBlock x:Name="PromptMore" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                    <StackPanel x:Name="PromptButtons" Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Style="{StaticResource PlainButton}" Content="Deny" Click="OnDeny"/>
+                        <Button Style="{StaticResource GoldButton}" Content="Allow" Margin="6,0,0,0" Click="OnAllow"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="Folder" Margin="0,4,0,0">
+                    <TextBlock Foreground="#c8c8d0">No folder for <Bold><Run x:Name="FolderProject"/></Bold> yet.</TextBlock>
+                    <Button x:Name="FolderButton" Style="{StaticResource GoldButton}" Content="Choose folder…" HorizontalAlignment="Left"
+                            Margin="0,6,0,0" Click="OnChooseFolder"/>
+                </StackPanel>
+                <StackPanel x:Name="Acts" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

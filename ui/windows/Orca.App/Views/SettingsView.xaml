@@ -1,0 +1,7 @@
+<UserControl x:Class="Orca.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Placeholder: Task 7 builds this view. -->
+    <Button Style="{StaticResource LinkButton}" FontSize="12" Margin="70,14,16,14" HorizontalAlignment="Left"
+            Content="&#8249; Back" Click="OnBack"/>
+</UserControl>

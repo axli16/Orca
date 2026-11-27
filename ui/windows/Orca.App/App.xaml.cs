@@ -20,7 +20,23 @@ public partial class App : Application
 
         var client = OrcadClient.ForCurrentUser();
         var state = new AppState(client, new DispatcherSynchronizationContext(Dispatcher));
-        var icon = new IconWindow(state, new TaskActions(client, state));
+        var actions = new TaskActions(client, state);
+        var icon = new IconWindow(state, actions);
+        var panel = new PanelWindow(state, actions);
+        void RaiseIcon() { icon.Topmost = false; icon.Topmost = true; } // keeps the orca on the panel's corner
+        void Open(PanelView v)
+        {
+            panel.ShowView(v);
+            panel.ShowAt(new Rect(icon.Left, icon.Top, icon.Width, icon.Height));
+            RaiseIcon();
+        }
+        panel.Activated += (_, _) => RaiseIcon(); // activation (e.g. after the folder picker) lifts the panel over the icon
+        // Pressing the icon deactivates the panel, which starts its 150 ms close before this preview runs,
+        // so "visible" at the press means it was open and the click should leave it closed.
+        var openAtPress = false;
+        icon.PreviewMouseLeftButtonDown += (_, _) => openAtPress = panel.IsVisible;
+        icon.TogglePanel += () => { if (openAtPress) panel.ClosePanel(); else Open(PanelView.List); };
+        icon.SettingsRequested += () => Open(PanelView.Settings);
         client.ConnectionChanged += up => { if (up) _ = StateTasks.ConnectAsync(state, TimeSpan.FromSeconds(2)); else state.OnDisconnected(); };
         client.EventReceived += (name, data) => _ = StateTasks.ObserveAsync(state, state.OnEventAsync(name, data));
         icon.Show();

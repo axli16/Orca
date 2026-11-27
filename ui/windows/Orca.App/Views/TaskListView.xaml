@@ -1,0 +1,91 @@
+<UserControl x:Class="Orca.App.Views.TaskListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="TabDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Fill" Value="{StaticResource Gold}"/>
+            <Setter Property="Margin" Value="4,1,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- Slim dark scrollbar: the default one is a light grey bar -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="MinWidth" Value="6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="#26FFFFFF" CornerRadius="3" Margin="1,0"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header: the side margin is 70 where the orca sits on the panel corner -->
+        <DockPanel x:Name="Header" Margin="70,14,16,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" FontSize="14" Padding="4,0,0,0"
+                    Content="&#9881;" ToolTip="Settings" AutomationProperties.Name="Settings" Click="OnSettings"/>
+            <StackPanel Orientation="Horizontal" TextElement.FontSize="11">
+                <Button x:Name="TabActive" Tag="Active" Style="{StaticResource LinkButton}" Click="OnTab">
+                    <StackPanel Orientation="Horizontal"><TextBlock/><Ellipse Style="{StaticResource TabDot}"/></StackPanel>
+                </Button>
+                <Button x:Name="TabInbox" Tag="Inbox" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="OnTab">
+                    <StackPanel Orientation="Horizontal"><TextBlock/><Ellipse Style="{StaticResource TabDot}"/></StackPanel>
+                </Button>
+                <Button x:Name="TabBacklog" Tag="Backlog" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="OnTab">
+                    <StackPanel Orientation="Horizontal"><TextBlock/><Ellipse Style="{StaticResource TabDot}"/></StackPanel>
+                </Button>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Offline: replaces the header and the list -->
+        <StackPanel x:Name="Offline" Margin="70,14,16,8" Visibility="Collapsed">
+            <TextBlock Text="orcad is not running" Foreground="{StaticResource TextPrimary}"/>
+            <TextBlock x:Name="OfflineError" Margin="0,4,0,0" TextWrapping="Wrap" FontFamily="{StaticResource MonoFont}"
+                       FontSize="11" Foreground="{StaticResource MonoText}"/>
+            <Button Style="{StaticResource GoldButton}" Content="Start orcad" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnStartOrcad"/>
+        </StackPanel>
+
+        <!-- Sync banner -->
+        <Border x:Name="Banner" Grid.Row="1" Margin="36,0,16,10" Padding="12,9" CornerRadius="10"
+                Background="#14d4af5f" BorderBrush="#59d4af5f" BorderThickness="1" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="BannerText" TextWrapping="Wrap" FontSize="12" Foreground="#c8c8d0"/>
+                <Button Style="{StaticResource GoldButton}" Content="Resume sync" HorizontalAlignment="Right" Margin="0,6,0,0" Click="OnResumeSync"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Last error: click to dismiss -->
+        <TextBlock x:Name="ErrorLine" Grid.Row="2" Margin="36,0,16,8" FontSize="11.5" Foreground="#CCE0414B"
+                   TextTrimming="CharacterEllipsis" Cursor="Hand" Visibility="Collapsed" MouseLeftButtonUp="OnErrorClick"/>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Margin="26,0,8,12" Focusable="False">
+            <Grid>
+                <!-- The timeline: a 1 px gold line the row dots sit on -->
+                <Rectangle Width="1" HorizontalAlignment="Left" Margin="10,0,0,0" Fill="#59d4af5f"/>
+                <StackPanel x:Name="RowsHost"/>
+                <TextBlock x:Name="Empty" Text="Nothing here." Margin="28,6,0,10" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
