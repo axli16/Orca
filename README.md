@@ -5,7 +5,7 @@ Orca is a small to-do list that sits between a markdown vault (Obsidian) and Cla
 The repo has two parts:
 
 - `orcad/`: the backend daemon, written in Go. It is built and tested.
-- The native UI (WPF on Windows, SwiftUI on macOS). It is not built yet. Until it is, you talk to the daemon over its IPC pipe (see [Talk to the daemon](#talk-to-the-daemon)).
+- `ui/windows/`: the Windows UI, written in WPF (see [Windows UI](#windows-ui)). The macOS UI (SwiftUI) is not built yet. Without a UI you can still talk to the daemon over its IPC pipe (see [Talk to the daemon](#talk-to-the-daemon)).
 
 Design: [docs/superpowers/specs/2026-11-25-orca-design.md](docs/superpowers/specs/2026-11-25-orca-design.md). IPC contract: [docs/protocol.md](docs/protocol.md).
 
@@ -38,6 +38,22 @@ Run the tests:
 cd orcad
 go test ./...
 ```
+
+## Windows UI
+
+Requires the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (and the .NET 8 SDK to build).
+
+Build both orcad and the UI into `ui/windows/dist`:
+
+```powershell
+ui\windows\publish.ps1
+```
+
+Run `ui\windows\dist\Orca.App.exe`. It starts orcad if it is not running.
+
+Click the orca to open the panel. Right-click it for Settings or Quit. Drag it to move it.
+
+Quitting the UI leaves orcad and its runs going.
 
 ## Configure
 
