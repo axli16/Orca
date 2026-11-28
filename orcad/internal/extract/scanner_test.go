@@ -218,3 +218,26 @@ func TestHeading(t *testing.T) {
 		}
 	}
 }
+
+func TestUserOnlyTasksGoToTheirSection(t *testing.T) {
+	ex := &fakeEx{out: []llm.Extracted{
+		{Text: "Build the macOS UI", Project: "Orca"},
+		{Text: "Try the drag swim by hand", Project: "Orca", UserOnly: true},
+	}}
+	s, st, log := setup(t, ex)
+	write(t, log, "notes\n", false)
+	if n, err := s.Scan(context.Background(), log); err != nil || n != 2 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	ts, err := st.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]tasks.Section{}
+	for _, k := range ts {
+		got[k.Text] = k.Section
+	}
+	if got["Build the macOS UI"] != tasks.Inbox || got["Try the drag swim by hand"] != tasks.UserOnly {
+		t.Fatalf("sections %v", got)
+	}
+}

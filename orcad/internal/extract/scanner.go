@@ -144,7 +144,7 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 		seen[norm(t.Text)] = true
 		existingTexts = append(existingTexts, t.Text)
 	}
-	add := func(project, text string) error {
+	add := func(project, text string, sec tasks.Section) error {
 		text = strings.TrimSpace(text)
 		if text == "" || seen[norm(text)] {
 			return nil
@@ -152,7 +152,7 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 		if !known[project] {
 			project = "_Inbox"
 		}
-		if _, err := s.store.Add(project, tasks.Inbox, text); err != nil {
+		if _, err := s.store.Add(project, sec, text); err != nil {
 			return err
 		}
 		seen[norm(text)] = true
@@ -166,7 +166,7 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 			current = h
 		}
 		if m := checkbox.FindStringSubmatch(strings.TrimRight(l, "\r\n")); m != nil {
-			if err := add(current, m[1]); err != nil {
+			if err := add(current, m[1], tasks.Inbox); err != nil {
 				return added, err
 			}
 			continue
@@ -180,7 +180,11 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 			return added, err
 		}
 		for _, e := range ext {
-			if err := add(e.Project, e.Text); err != nil {
+			sec := tasks.Inbox
+			if e.UserOnly {
+				sec = tasks.UserOnly
+			}
+			if err := add(e.Project, e.Text, sec); err != nil {
 				return added, err
 			}
 		}

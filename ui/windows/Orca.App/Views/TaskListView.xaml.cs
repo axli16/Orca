@@ -47,7 +47,7 @@ public partial class TaskListView : UserControl
         BannerText.Text = syncMessage;
         if (!online) return;
 
-        foreach (var tab in new[] { TabActive, TabInbox, TabBacklog })
+        foreach (var tab in new[] { TabActive, TabInbox, TabBacklog, TabUserOnly })
         {
             var section = (string)tab.Tag;
             var rows = Rows.ForTab(_state.Tasks, section, _state.StateOf);

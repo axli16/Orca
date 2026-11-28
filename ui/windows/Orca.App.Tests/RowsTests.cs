@@ -63,6 +63,7 @@ public class RowsTests
     [InlineData(RowState.NotStarted, "Active", new[] { RowAction.Start, RowAction.Done, RowAction.Backlog, RowAction.Delete })]
     [InlineData(RowState.NotStarted, "Inbox", new[] { RowAction.Start, RowAction.Keep, RowAction.Backlog, RowAction.Delete })]
     [InlineData(RowState.NotStarted, "Backlog", new[] { RowAction.Start, RowAction.Activate, RowAction.Delete })]
+    [InlineData(RowState.NotStarted, "Only you", new[] { RowAction.Done, RowAction.Delete })]
     [InlineData(RowState.Running, "Active", new[] { RowAction.Watch, RowAction.Stop })]
     [InlineData(RowState.Queued, "Inbox", new[] { RowAction.Watch, RowAction.Stop })]
     [InlineData(RowState.NeedsYou, "Backlog", new[] { RowAction.Watch, RowAction.Stop })]

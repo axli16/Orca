@@ -21,13 +21,15 @@ type Client struct {
 }
 
 type Extracted struct {
-	Text    string `json:"text"`
-	Project string `json:"project"`
+	Text     string `json:"text"`
+	Project  string `json:"project"`
+	UserOnly bool   `json:"user_only"` // only the user can do it; Claude Code never runs it
 }
 
-const tasksSchema = `{"type":"object","properties":{"tasks":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"project":{"type":"string"}},"required":["text","project"]}}},"required":["tasks"]}`
+const tasksSchema = `{"type":"object","properties":{"tasks":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"project":{"type":"string"},"user_only":{"type":"boolean"}},"required":["text","project","user_only"]}}},"required":["tasks"]}`
 
-const extractSystem = `You extract actionable tasks from a free-text session log. Return only actionable tasks, one short single-line sentence each. Do not return any task already present in the existing tasks list. The "project" of each task must be exactly one of the known projects, or "" if none fits.`
+// Tasks are meant to be worth a long Claude Code run, so small steps are merged or dropped.
+const extractSystem = `You extract tasks from a free-text session log. Each task starts one long, unattended Claude Code session, so every task must be a substantial unit of work: a feature, a bug fix with its tests, a refactor, a migration or an investigation, typically an hour or more of work. Merge related small steps, follow-ups and nits for the same project into one task that names all of them. Drop anything trivial on its own (a rename, a typo, one setting, a single command, committing, pushing, restarting) unless it folds into a larger task. Return few tasks rather than many; return none if nothing substantial is left. Write each task as one line: an imperative sentence naming the goal, then a colon and the parts it covers. Set "user_only" to false only if Claude Code can do the whole task alone from a terminal in the project folder: reading and writing code and docs, running builds and tests, git commits and pushes. Set it to true for work only a person can do: hands-on checks of a running UI or device, choices and approvals, physical hardware, logins and accounts, purchases, talking to people. Do not split a task into a Claude part and a person part unless both are substantial; a small person step stays a person task of its own. Person tasks may be short but are merged per project like the rest. Do not return any task already covered by the existing tasks list. The "project" of each task must be exactly one of the known projects, or "" if none fits.`
 
 const promptSystem = `Write a concise, self-contained Claude Code prompt for the given task, using the project status as context. Return only the prompt text.`
 

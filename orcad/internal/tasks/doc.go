@@ -15,6 +15,8 @@ const (
 	Inbox   Section = "Inbox"
 	Active  Section = "Active"
 	Backlog Section = "Backlog"
+	// UserOnly holds tasks Claude cannot do (hands-on checks, decisions, hardware, logins); they are never started.
+	UserOnly Section = "Only you"
 )
 
 type Task struct {
@@ -69,7 +71,7 @@ type entry struct {
 	idx, res int
 }
 
-func isSection(s Section) bool { return s == Inbox || s == Active || s == Backlog }
+func isSection(s Section) bool { return s == Inbox || s == Active || s == Backlog || s == UserOnly }
 
 func (d *Doc) scan() []entry {
 	var out []entry

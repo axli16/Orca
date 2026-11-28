@@ -312,7 +312,7 @@ func (d *daemon) handle(op string, raw json.RawMessage) (any, error) {
 		return out, nil
 	case "task.move":
 		switch sec := tasks.Section(a.Section); sec {
-		case tasks.Inbox, tasks.Active, tasks.Backlog:
+		case tasks.Inbox, tasks.Active, tasks.Backlog, tasks.UserOnly:
 			return nil, d.store.Move(a.ID, sec)
 		}
 		return nil, fmt.Errorf("bad section %q", a.Section)

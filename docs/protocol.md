@@ -53,7 +53,7 @@ Task (inside `tasks.list`):
 | `ID` | string | 8 hex chars |
 | `Project` | string | |
 | `Text` | string | |
-| `Section` | string | `Inbox`, `Active`, `Backlog` |
+| `Section` | string | `Inbox`, `Active`, `Backlog`, `Only you` (tasks only the user can do; never started) |
 | `Done` | bool | |
 | `Result` | string | summary line, may be empty |
 | `SessionID` | string | Claude session id, may be empty |
@@ -111,7 +111,7 @@ Args: none. Result: array of Task plus `session`.
 
 ### task.move
 
-Args: `{id, section}` (`Inbox`, `Active`, `Backlog`).
+Args: `{id, section}` (`Inbox`, `Active`, `Backlog`, `Only you`).
 
 ```
 {"id":2,"op":"task.move","args":{"id":"a1b2c3d4","section":"Backlog"}}

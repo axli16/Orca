@@ -39,6 +39,7 @@ public static class Rows
         {
             "Inbox" => new[] { RowAction.Start, RowAction.Keep, RowAction.Backlog, RowAction.Delete },
             "Backlog" => new[] { RowAction.Start, RowAction.Activate, RowAction.Delete },
+            "Only you" => new[] { RowAction.Done, RowAction.Delete }, // Claude cannot do these: no Start
             _ => new[] { RowAction.Start, RowAction.Done, RowAction.Backlog, RowAction.Delete },
         },
         RowState.Queued or RowState.Running or RowState.NeedsYou => new[] { RowAction.Watch, RowAction.Stop },
