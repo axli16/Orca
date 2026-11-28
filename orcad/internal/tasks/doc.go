@@ -4,6 +4,7 @@ package tasks
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"strings"
@@ -24,6 +25,9 @@ type Task struct {
 	Section           Section
 	Done              bool
 	Result, SessionID string
+	// Prompt is what a run sends to Claude; Text is only the short title shown in the panel.
+	// Kept off the wire: orcad resolves it itself on task.start.
+	Prompt string `json:"-"`
 }
 
 var ErrNotFound = errors.New("task not found")
@@ -31,6 +35,8 @@ var ErrNotFound = errors.New("task not found")
 var (
 	taskRe   = regexp.MustCompile(`^- \[( |x|X)\] (.*?)(?:\s*<!-- orca:id=([0-9a-f]{8})(?: session=([0-9a-f-]{36}))? -->)?\s*$`)
 	resultRe = regexp.MustCompile(`^  - Result: (.*)$`)
+	// A hidden prompt: an HTML comment (not shown by Obsidian) holding a JSON string, so it stays one line.
+	promptRe = regexp.MustCompile(`^  <!-- orca:prompt (".*") -->$`)
 )
 
 type Doc struct {
@@ -65,10 +71,10 @@ func (d *Doc) Bytes() []byte {
 	return []byte(s)
 }
 
-// entry is a task line located in lines; res is the index of its Result line or -1.
+// entry is a task line located in lines; prm and res index its Prompt and Result lines, or -1.
 type entry struct {
 	Task
-	idx, res int
+	idx, prm, res int
 }
 
 func isSection(s Section) bool { return s == Inbox || s == Active || s == Backlog || s == UserOnly }
@@ -87,12 +93,17 @@ func (d *Doc) scan() []entry {
 			continue
 		}
 		e := entry{Task: Task{ID: m[3], Project: d.project, Text: m[2], Section: sec,
-			Done: m[1] != " ", SessionID: m[4]}, idx: i, res: -1}
-		if i+1 < len(d.lines) {
-			if r := resultRe.FindStringSubmatch(d.lines[i+1]); r != nil {
+			Done: m[1] != " ", SessionID: m[4]}, idx: i, prm: -1, res: -1}
+		for i+1 < len(d.lines) { // the prompt and result lines that follow, in either order
+			next := d.lines[i+1]
+			if r := resultRe.FindStringSubmatch(next); r != nil && e.res < 0 {
 				e.Result, e.res = r[1], i+1
-				i++
+			} else if p := promptRe.FindStringSubmatch(next); p != nil && e.prm < 0 && json.Unmarshal([]byte(p[1]), &e.Prompt) == nil {
+				e.prm = i + 1
+			} else {
+				break
 			}
+			i++
 		}
 		out = append(out, e)
 	}
@@ -134,6 +145,12 @@ func format(t Task) string {
 	return "- [" + box + "] " + t.Text + meta
 }
 
+// promptLine stores p as one hidden line. json.Marshal escapes newlines and <, >, so "-->" cannot end the comment early.
+func promptLine(p string) string {
+	b, _ := json.Marshal(p)
+	return "  <!-- orca:prompt " + string(b) + " -->"
+}
+
 // oneLine collapses all whitespace so a value cannot span physical lines.
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
@@ -150,11 +167,10 @@ func (d *Doc) splice(from, to int, repl ...string) {
 	d.lines = append(out, d.lines[to:]...)
 }
 
+// block is the task line and the prompt and result lines right after it.
 func (d *Doc) block(e entry) []string {
-	if e.res < 0 {
-		return []string{d.lines[e.idx]}
-	}
-	return []string{d.lines[e.idx], d.lines[e.res]}
+	end := max(e.idx, e.prm, e.res) + 1
+	return append([]string{}, d.lines[e.idx:end]...)
 }
 
 // insertAt returns the line index for a new last task of section s, creating s at the end if missing.
@@ -171,10 +187,7 @@ func (d *Doc) insertAt(s Section) int {
 			at := head + 1
 			for _, e := range d.scan() {
 				if e.Section == s && e.idx > head {
-					at = e.idx + 1
-					if e.res >= 0 {
-						at = e.res + 1
-					}
+					at = e.idx + len(d.block(e))
 				}
 			}
 			return at
@@ -190,10 +203,15 @@ func (d *Doc) insertAt(s Section) int {
 	}
 }
 
-func (d *Doc) Add(s Section, text string) string {
+// Add appends a task with a short title; a non-empty prompt is stored hidden under it.
+func (d *Doc) Add(s Section, text, prompt string) string {
 	id := newID()
 	at := d.insertAt(s)
-	d.splice(at, at, format(Task{ID: id, Text: oneLine(text)}))
+	lines := []string{format(Task{ID: id, Text: oneLine(text)})}
+	if prompt != "" {
+		lines = append(lines, promptLine(prompt))
+	}
+	d.splice(at, at, lines...)
 	return id
 }
 
@@ -225,6 +243,9 @@ func (d *Doc) SetDone(id string, done bool, result string) error {
 	}
 	e.Done = done
 	repl := []string{format(e.Task)}
+	if e.Prompt != "" {
+		repl = append(repl, promptLine(e.Prompt))
+	}
 	if done && result != "" {
 		repl = append(repl, "  - Result: "+oneLine(result))
 	}

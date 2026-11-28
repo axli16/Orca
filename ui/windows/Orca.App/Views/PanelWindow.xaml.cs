@@ -38,7 +38,6 @@ public partial class PanelWindow : Window
         _list = new TaskListView(state, actions);
         _start = new StartView(state, actions);
         _settings = new SettingsView(state, actions);
-        _list.StartRequested += t => { _start.Begin(t); ShowView(PanelView.Start); };
         _list.SettingsRequested += () => ShowView(PanelView.Settings);
         _start.Back += () => ShowView(PanelView.List);
         _settings.Back += () => ShowView(PanelView.List);

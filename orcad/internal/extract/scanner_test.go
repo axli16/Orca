@@ -109,7 +109,7 @@ func TestExtractorErrorKeepsOffset(t *testing.T) {
 func TestDedupe(t *testing.T) {
 	ex := &fakeEx{out: []llm.Extracted{{Text: "  do x ", Project: ""}, {Text: "DO X"}}}
 	s, st, log := setup(t, ex)
-	st.Add("Orca", tasks.Inbox, "Do X")
+	st.Add("Orca", tasks.Inbox, "Do X", "")
 	write(t, log, "chat\n", false)
 	n, err := s.Scan(context.Background(), log)
 	if err != nil || n != 0 || len(texts(t, st)) != 1 {
@@ -239,5 +239,34 @@ func TestUserOnlyTasksGoToTheirSection(t *testing.T) {
 	}
 	if got["Build the macOS UI"] != tasks.Inbox || got["Try the drag swim by hand"] != tasks.UserOnly {
 		t.Fatalf("sections %v", got)
+	}
+}
+
+type fakePrompter struct{ fakeEx }
+
+func (*fakePrompter) BuildPrompt(_ context.Context, details, status string) (string, error) {
+	return "PROMPT for " + details, nil
+}
+
+func TestExtractedTasksGetHiddenPrompts(t *testing.T) {
+	ex := &fakePrompter{fakeEx{out: []llm.Extracted{
+		{Text: "Build macOS UI", Details: "SwiftUI app with popover", Project: "Orca"},
+		{Text: "Check it by hand", Details: "try the drag", Project: "Orca", UserOnly: true},
+	}}}
+	s, st, log := setup(t, ex)
+	write(t, log, "notes\n", false)
+	if _, err := s.Scan(context.Background(), log); err != nil {
+		t.Fatal(err)
+	}
+	ts, err := st.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, k := range ts {
+		got[k.Text] = k.Prompt
+	}
+	if got["Build macOS UI"] != "PROMPT for SwiftUI app with popover" || got["Check it by hand"] != "try the drag" {
+		t.Fatalf("prompts %v", got)
 	}
 }

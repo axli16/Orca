@@ -12,7 +12,6 @@ public partial class TaskListView : UserControl
     readonly Dictionary<string, TaskRow> _rows = new();
     string _tab = "Active";
 
-    public event Action<TaskItem>? StartRequested;
     public event Action? SettingsRequested;
 
     public TaskListView(AppState state, TaskActions actions)
@@ -52,7 +51,7 @@ public partial class TaskListView : UserControl
             var section = (string)tab.Tag;
             var rows = Rows.ForTab(_state.Tasks, section, _state.StateOf);
             var parts = ((StackPanel)tab.Content).Children;
-            ((TextBlock)parts[0]).Text = rows.Count > 0 ? $"{section} {rows.Count}" : section;
+            ((TextBlock)parts[0]).Text = rows.Count > 0 ? $"{section} ({rows.Count})" : section;
             var current = section == _tab;
             parts[1].Visibility = !current && rows.Any(t => _state.StateOf(t) == RowState.NeedsYou) ? Visibility.Visible : Visibility.Collapsed;
             if (current) tab.Foreground = (System.Windows.Media.Brush)FindResource("Gold");
@@ -66,7 +65,6 @@ public partial class TaskListView : UserControl
             if (!_rows.TryGetValue(t.ID, out var row))
             {
                 row = new TaskRow(_state, _actions);
-                row.StartRequested += task => StartRequested?.Invoke(task);
                 _rows[t.ID] = row;
             }
             row.Update(t, _state.StateOf(t), _state.PromptsByTask.GetValueOrDefault(t.ID), _state.FolderRequests.Contains(t.ID));

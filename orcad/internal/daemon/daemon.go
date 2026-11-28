@@ -412,6 +412,12 @@ func (d *daemon) start(id, prompt, mode string) error {
 	if err != nil {
 		return err
 	}
+	if strings.TrimSpace(prompt) == "" { // the panel sends none: run the hidden prompt, else the title
+		prompt = t.Prompt
+		if prompt == "" {
+			prompt = t.Text
+		}
+	}
 	s := d.settings()
 	dir, ok := s.RepoFor(t.Project)
 	if !ok {

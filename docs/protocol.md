@@ -52,7 +52,7 @@ Task (inside `tasks.list`):
 |---|---|---|
 | `ID` | string | 8 hex chars |
 | `Project` | string | |
-| `Text` | string | |
+| `Text` | string | short title; the run prompt stays hidden in Tasks.md and is not sent |
 | `Section` | string | `Inbox`, `Active`, `Backlog`, `Only you` (tasks only the user can do; never started) |
 | `Done` | bool | |
 | `Result` | string | summary line, may be empty |
@@ -147,7 +147,7 @@ Args: `{id}`. Result: `{prompt, mode, skip_picker}`: the generated prompt, the d
 
 ### task.start
 
-Args: `{id, prompt, mode}` (`mode` is `ask` or `auto`). Starts a session, or queues it if the project folder is busy. If the project has no folder the daemon emits `project.needsFolder` instead of starting and replies with error `needs folder`.
+Args: `{id, prompt, mode}` (`mode` is `ask` or `auto`). An empty `prompt` runs the task's hidden prompt from Tasks.md (`  <!-- orca:prompt "<JSON string>" -->` under the task line), or its `Text` if it has none. Starts a session, or queues it if the project folder is busy. If the project has no folder the daemon emits `project.needsFolder` instead of starting and replies with error `needs folder`.
 
 ```
 {"id":6,"op":"task.start","args":{"id":"a1b2c3d4","prompt":"Add dark mode.","mode":"auto"}}

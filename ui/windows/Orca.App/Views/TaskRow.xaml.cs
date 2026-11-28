@@ -25,7 +25,6 @@ public partial class TaskRow : UserControl
     Button? _delete;
     DispatcherTimer? _confirm; // runs only during the 3 s Delete? confirm
 
-    public event Action<TaskItem>? StartRequested;
 
     public TaskRow(AppState state, TaskActions actions)
     {
@@ -139,7 +138,7 @@ public partial class TaskRow : UserControl
         var id = _task.ID;
         switch (a)
         {
-            case RowAction.Start: StartRequested?.Invoke(_task); break;
+            case RowAction.Start: Guard(Acts, () => _actions.RunAsync(_task)); break;
             case RowAction.Done: Guard(Acts, () => _actions.DoneAsync(id)); break;
             case RowAction.Backlog: Guard(Acts, () => _actions.MoveAsync(id, "Backlog")); break;
             case RowAction.Keep or RowAction.Activate: Guard(Acts, () => _actions.MoveAsync(id, "Active")); break;

@@ -82,13 +82,13 @@ func TestSetSession(t *testing.T) {
 
 func TestAddCreatesMissingSection(t *testing.T) {
 	d := Parse("p", []byte("## Active\n- [ ] a <!-- orca:id=aaaaaaaa -->\n"))
-	id := d.Add(Inbox, "new")
+	id := d.Add(Inbox, "new", "")
 	want := "## Active\n- [ ] a <!-- orca:id=aaaaaaaa -->\n\n## Inbox\n- [ ] new <!-- orca:id=" + id + " -->\n"
 	if got := string(d.Bytes()); got != want {
 		t.Errorf("got %q want %q", got, want)
 	}
 	e := Parse("p", nil)
-	e.Add(Active, "z")
+	e.Add(Active, "z", "")
 	if !strings.HasPrefix(string(e.Bytes()), "# Tasks\n\n## Active\n- [ ] z") {
 		t.Errorf("got %q", e.Bytes())
 	}
@@ -117,7 +117,7 @@ func TestNotFound(t *testing.T) {
 
 func TestMultilineIsSingleLine(t *testing.T) {
 	d := Parse("p", []byte("## Active\n"))
-	id := d.Add(Active, "a\r\n## Inbox\n- [ ] x")
+	id := d.Add(Active, "a\r\n## Inbox\n- [ ] x", "")
 	if err := d.SetDone(id, true, "r1\n## Backlog\n- [ ] y"); err != nil {
 		t.Fatal(err)
 	}
@@ -126,5 +126,29 @@ func TestMultilineIsSingleLine(t *testing.T) {
 	}
 	if ts := d.Tasks(); len(ts) != 1 || ts[0].Section != Active || !strings.HasPrefix(ts[0].Result, "r1 ## Backlog") {
 		t.Errorf("got %+v", ts)
+	}
+}
+
+func TestHiddenPromptRoundTrip(t *testing.T) {
+	d := Parse("Orca", []byte("# Tasks\n\n## Inbox\n"))
+	prompt := "## Goal\nShip it -->\n\"quoted\""
+	id := d.Add(Inbox, "Ship it", prompt)
+	if strings.Count(string(d.Bytes()), "\n") != 5 { // the prompt is one line
+		t.Fatalf("doc:\n%s", d.Bytes())
+	}
+	if err := d.SetDone(id, true, "ok"); err != nil {
+		t.Fatal(err)
+	}
+	e := Parse("Orca", d.Bytes())
+	ts := e.Tasks()
+	if len(ts) != 1 || ts[0].Text != "Ship it" || ts[0].Prompt != prompt || ts[0].Result != "ok" {
+		t.Fatalf("tasks %+v", ts)
+	}
+	e.Add(Inbox, "Next", "")
+	if err := e.Delete(id); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(e.Bytes()); strings.Contains(got, "orca:prompt") || strings.Contains(got, "Result") {
+		t.Fatalf("delete left lines:\n%s", got)
 	}
 }

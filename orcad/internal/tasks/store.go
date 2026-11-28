@@ -95,7 +95,7 @@ func (s *Store) List() ([]Task, error) {
 	return all, nil
 }
 
-func (s *Store) Add(project string, sec Section, text string) (Task, error) {
+func (s *Store) Add(project string, sec Section, text, prompt string) (Task, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ps, err := s.projects()
@@ -113,7 +113,7 @@ func (s *Store) Add(project string, sec Section, text string) (Task, error) {
 	if err != nil {
 		return Task{}, err
 	}
-	id := d.Add(sec, text)
+	id := d.Add(sec, text, prompt)
 	if err := s.save(project, d); err != nil {
 		return Task{}, err
 	}
@@ -162,6 +162,12 @@ func (s *Store) SetDone(id string, done bool, result string) error {
 
 func (s *Store) SetSession(id, sessionID string) error {
 	return s.edit(id, func(d *Doc) error { return d.SetSession(id, sessionID) })
+}
+
+// Status is the project's _Project_Status.md, or "" if it has none.
+func (s *Store) Status(project string) string {
+	b, _ := os.ReadFile(filepath.Join(s.root, project, "_Project_Status.md"))
+	return string(b)
 }
 
 func (s *Store) Get(id string) (Task, error) {

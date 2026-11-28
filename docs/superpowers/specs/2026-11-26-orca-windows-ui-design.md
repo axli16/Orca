@@ -174,7 +174,9 @@ If a task has more than one pending prompt, the oldest shows first with "+N more
 
 Every action button has a tooltip and an automation name. Delete asks for a second click: the ✕ turns gold, "Delete?", for 3 s (my call). It is the only action that removes a line from the vault.
 
-**Start view.** ▶ calls `task.prompt` and shows the Start view at once with a spinner and the note "Building prompt… the first one can take 2 min". When the prompt arrives, it fills an editable mono text box. Below it is an Ask / Auto segmented picker, defaulting to `mode`, with one line explaining the chosen mode. Then Cancel and **Start**, which sends `task.start` and returns to List. If `skip_picker` is true, ▶ calls `task.prompt` then `task.start` with the returned prompt and mode, and the Start view is not shown (user decision, approved mockup). If `task.prompt` fails, the text box gets the raw task text (my call; it matches the daemon's own fallback).
+**Start (2026-11-27, Andrew).** ▶ no longer builds a prompt or shows the Start view: it sends `task.start` with the task text as the prompt and the settings `default_mode`, then `task.open`, which opens Windows Terminal in the task's repo on the live tail view. A needs-folder start opens the terminal once the folder is chosen. The Start view below is kept but unreached.
+
+**Start view (superseded).** ▶ calls `task.prompt` and shows the Start view at once with a spinner and the note "Building prompt… the first one can take 2 min". When the prompt arrives, it fills an editable mono text box. Below it is an Ask / Auto segmented picker, defaulting to `mode`, with one line explaining the chosen mode. Then Cancel and **Start**, which sends `task.start` and returns to List. If `skip_picker` is true, ▶ calls `task.prompt` then `task.start` with the returned prompt and mode, and the Start view is not shown (user decision, approved mockup). If `task.prompt` fails, the text box gets the raw task text (my call; it matches the daemon's own fallback).
 
 **Settings view.** It shows every Settings field from the protocol:
 

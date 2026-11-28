@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"fmt"
 	"net"
 	"os"
@@ -32,6 +33,10 @@ func TestHelperProcess(t *testing.T) {
 	case "ok":
 		fmt.Println(`{"type":"assistant","message":{"content":[{"type":"text","text":"Working"}]}}`)
 		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"result":"Done."}`)
+	case "echo": // the result is the prompt it got on stdin
+		in, _ := io.ReadAll(os.Stdin)
+		b, _ := json.Marshal(string(in))
+		fmt.Printf(`{"type":"result","is_error":false,"result":%s}`+"\n", b)
 	case "block":
 		for {
 			if _, err := os.Stat(os.Getenv("HELPER_GATE")); err == nil {
@@ -274,6 +279,22 @@ func TestStartNeedsFolder(t *testing.T) {
 	}
 	c.ok("task.start", map[string]any{"id": id, "prompt": "p", "mode": "ask"})
 	c.wait("session.updated", state(session.Finished))
+}
+
+func TestEmptyPromptRunsHiddenPrompt(t *testing.T) {
+	e := startDaemon(t, config.Settings{}, helperCmd("echo"))
+	os.MkdirAll(filepath.Join(e.s.ReposRoot, "Orca"), 0o755)
+	writeTasks(t, e, "Orca", "## Active\n- [ ] Short title\n  <!-- orca:prompt \"Long hidden prompt\" -->\n")
+	c := dial(t, e.addr)
+	ts := c.list()
+	if len(ts) != 1 || ts[0].Text != "Short title" {
+		t.Fatalf("listed = %+v", ts)
+	}
+	c.ok("task.start", map[string]any{"id": ts[0].ID, "prompt": "", "mode": "ask"})
+	c.wait("session.updated", state(session.Finished))
+	if s := c.list()[0].Session; s == nil || s.Result != "Long hidden prompt" {
+		t.Fatalf("session = %+v", s)
+	}
 }
 
 func TestStartToDone(t *testing.T) {

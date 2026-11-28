@@ -28,6 +28,10 @@ public sealed class TaskActions
     // True when the call worked, including the needs-folder path (the row then asks for a folder).
     public Task<bool> StartAsync(string id, string prompt, string mode) => Run(() => StartCore(id, prompt, mode));
 
+    // Start sends no prompt: orcad runs the task's hidden prompt (or its title) in the default mode.
+    public Task<bool> RunAsync(TaskItem t) => StartAsync(t.ID, "", _state.Settings?.DefaultMode ?? "ask");
+
+    // A started session opens straight away in a terminal (the live tail view, in the task's repo).
     async Task StartCore(string id, string prompt, string mode)
     {
         try
@@ -35,6 +39,7 @@ public sealed class TaskActions
             await _orcad.RequestAsync("task.start", new { id, prompt, mode });
             _pending.Remove(id);
             _state.RemoveFolderRequest(id);
+            await _orcad.RequestAsync("task.open", new { id });
         }
         catch (OrcadException e) when (e.Message == "needs folder")
         {

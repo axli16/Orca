@@ -85,6 +85,15 @@ public class TaskActionsTests
     }
 
     [Fact]
+    public async Task RunStartsInDefaultModeThenOpensTerminal()
+    {
+        var (f, _, a) = await Make();
+        Assert.True(await a.RunAsync(new TaskItem("a", "Tyr", "raw", "Active", false, "", "", null)).WaitAsync(T));
+        Assert.Equal(new[] { "task.start", "task.open" }, f.Calls.Select(c => c.Op));
+        Assert.Equal("{\"id\":\"a\",\"prompt\":\"\",\"mode\":\"auto\"}", f.Calls[0].Args); // orcad picks the hidden prompt; settings default_mode
+    }
+
+    [Fact]
     public async Task DenySendsMessage()
     {
         var (f, _, a) = await Make();

@@ -19,6 +19,11 @@ type Extractor interface {
 	ExtractTasks(ctx context.Context, logText string, existing, projects []string) ([]llm.Extracted, error)
 }
 
+// Prompter, when the extractor also is one, turns a task's details into the hidden run prompt.
+type Prompter interface {
+	BuildPrompt(ctx context.Context, taskText, projectStatus string) (string, error)
+}
+
 type Scanner struct {
 	store     *tasks.Store
 	ex        Extractor
@@ -144,7 +149,7 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 		seen[norm(t.Text)] = true
 		existingTexts = append(existingTexts, t.Text)
 	}
-	add := func(project, text string, sec tasks.Section) error {
+	add := func(project, text string, sec tasks.Section, prompt string) error {
 		text = strings.TrimSpace(text)
 		if text == "" || seen[norm(text)] {
 			return nil
@@ -152,7 +157,7 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 		if !known[project] {
 			project = "_Inbox"
 		}
-		if _, err := s.store.Add(project, sec, text); err != nil {
+		if _, err := s.store.Add(project, sec, text, prompt); err != nil {
 			return err
 		}
 		seen[norm(text)] = true
@@ -166,7 +171,7 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 			current = h
 		}
 		if m := checkbox.FindStringSubmatch(strings.TrimRight(l, "\r\n")); m != nil {
-			if err := add(current, m[1], tasks.Inbox); err != nil {
+			if err := add(current, m[1], tasks.Inbox, ""); err != nil {
 				return added, err
 			}
 			continue
@@ -180,11 +185,15 @@ func (s *Scanner) Scan(ctx context.Context, logPath string) (added int, err erro
 			return added, err
 		}
 		for _, e := range ext {
-			sec := tasks.Inbox
+			sec, prompt := tasks.Inbox, e.Details
 			if e.UserOnly {
-				sec = tasks.UserOnly
+				sec = tasks.UserOnly // never run: the details are kept as they are
+			} else if p, ok := s.ex.(Prompter); ok && !seen[norm(e.Text)] && strings.TrimSpace(e.Details) != "" {
+				if built, err := p.BuildPrompt(ctx, e.Details, s.store.Status(e.Project)); err == nil {
+					prompt = built
+				} // on failure the details still make a usable prompt
 			}
-			if err := add(e.Project, e.Text, sec); err != nil {
+			if err := add(e.Project, e.Text, sec, prompt); err != nil {
 				return added, err
 			}
 		}

@@ -20,7 +20,7 @@ func newTestStore(t *testing.T) (*Store, string, *[]string) {
 
 func TestAddUnknownProjectGoesToInbox(t *testing.T) {
 	s, root, _ := newTestStore(t)
-	tk, err := s.Add("Nope", Inbox, "x")
+	tk, err := s.Add("Nope", Inbox, "x", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,8 +34,8 @@ func TestAddUnknownProjectGoesToInbox(t *testing.T) {
 
 func TestListAcrossProjects(t *testing.T) {
 	s, _, _ := newTestStore(t)
-	s.Add("Orca", Active, "a")
-	s.Add("Sandman", Backlog, "b")
+	s.Add("Orca", Active, "a", "")
+	s.Add("Sandman", Backlog, "b", "")
 	ts, err := s.List()
 	if err != nil || len(ts) != 2 {
 		t.Fatalf("%v %+v", err, ts)
@@ -51,8 +51,8 @@ func TestListAcrossProjects(t *testing.T) {
 
 func TestOpsByID(t *testing.T) {
 	s, root, writes := newTestStore(t)
-	s.Add("Orca", Inbox, "o")
-	tk, _ := s.Add("Sandman", Inbox, "s")
+	s.Add("Orca", Inbox, "o", "")
+	tk, _ := s.Add("Sandman", Inbox, "s", "")
 	path := filepath.Join(root, "Sandman", "Tasks.md")
 	*writes = nil
 	if err := s.Move(tk.ID, Active); err != nil {
@@ -104,7 +104,7 @@ func TestProjectsAlwaysHasInboxOnce(t *testing.T) {
 	if len(ps) != 3 {
 		t.Fatalf("%v", ps)
 	}
-	s.Add("x", Inbox, "y")
+	s.Add("x", Inbox, "y", "")
 	ps, _ = s.Projects()
 	if len(ps) != 3 {
 		t.Fatalf("%v", ps)
