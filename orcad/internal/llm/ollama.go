@@ -31,7 +31,15 @@ const tasksSchema = `{"type":"object","properties":{"tasks":{"type":"array","ite
 // Tasks are meant to be worth a long Claude Code run, so small steps are merged or dropped.
 const extractSystem = `You extract tasks from a free-text session log. Each task starts one long, unattended Claude Code session, so every task must be a substantial unit of work: a feature, a bug fix with its tests, a refactor, a migration or an investigation, typically an hour or more of work. Merge related small steps, follow-ups and nits for the same project into one task that names all of them. Drop anything trivial on its own (a rename, a typo, one setting, a single command, committing, pushing, restarting) unless it folds into a larger task. Return few tasks rather than many; return none if nothing substantial is left. Write each task as one line: an imperative sentence naming the goal, then a colon and the parts it covers. Set "user_only" to false only if Claude Code can do the whole task alone from a terminal in the project folder: reading and writing code and docs, running builds and tests, git commits and pushes. Set it to true for work only a person can do: hands-on checks of a running UI or device, choices and approvals, physical hardware, logins and accounts, purchases, talking to people. Do not split a task into a Claude part and a person part unless both are substantial; a small person step stays a person task of its own. Person tasks may be short but are merged per project like the rest. Do not return any task already covered by the existing tasks list. The "project" of each task must be exactly one of the known projects, or "" if none fits.`
 
-const promptSystem = `Write a concise, self-contained Claude Code prompt for the given task, using the project status as context. Return only the prompt text.`
+// The prompt drives one long unattended run, so it spells out context, steps and checks.
+const promptSystem = `Write the prompt for one long, unattended Claude Code session that will do the given task in its project folder. Nobody will answer questions during the run, so the prompt must be detailed and self-contained, roughly 300 to 700 words of Markdown with these sections:
+## Goal: what done looks like, in two or three sentences.
+## Context: the facts from the project status that matter for this task: stack, relevant files and folders, earlier decisions, conventions and lessons learned. Use only facts from the task and the status; where a location is unknown, tell Claude to find it instead of guessing a name.
+## Steps: numbered, in order, each concrete enough to act on, covering every part of the task.
+## Constraints: keep the change as small as the task allows and in the existing style, respect the recorded decisions, and commit or push only if the task says so.
+## Verify: the builds, tests or checks that prove the work is done, and what to do if one fails.
+## Report: what to say at the end: what changed, the check results, and anything left that only a person can do.
+Return only the prompt text.`
 
 var defaultHTTP = &http.Client{Timeout: 60 * time.Second}
 
