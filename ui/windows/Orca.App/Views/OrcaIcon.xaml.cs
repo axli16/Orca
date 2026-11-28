@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Shapes;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -28,7 +29,10 @@ public partial class OrcaIcon : UserControl
         Art.Height = b.Height;
         Shift.X = -b.X;
         Shift.Y = -b.Y;
+        _swim = SwimPaths();
     }
+
+    public int SwimPathCount => _swim.Length;
 
     // Stops every animation of the old state first, so nothing ticks in Idle or Offline.
     void ApplyState()
@@ -66,6 +70,43 @@ public partial class OrcaIcon : UserControl
             RepeatBehavior = RepeatBehavior.Forever,
             EasingFunction = ease,
         };
+
+    // When the panel opens the orca swims one lap of the ring (the art is centred on the bend's centre),
+    // beating its tail through the generated swim frames. Its own transform, so it stacks on the Running bob.
+    public void Spin()
+    {
+        if (!SystemParameters.ClientAreaAnimation) return; // Windows "Animation effects" off
+        SpinRotate.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(0, 360, SpinTime) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+        foreach (var (path, frames) in _swim)
+        {
+            // Stop drops back to the rest pose in the XAML when the lap ends.
+            var a = new ObjectAnimationUsingKeyFrames { Duration = SpinTime, FillBehavior = FillBehavior.Stop };
+            var n = Beats * frames.Length;
+            for (var i = 0; i < n; i++)
+                a.KeyFrames.Add(new DiscreteObjectKeyFrame(frames[i % frames.Length], KeyTime.FromTimeSpan(SpinTime * i / n)));
+            path.BeginAnimation(Path.DataProperty, a);
+        }
+    }
+
+    public static readonly TimeSpan SpinTime = TimeSpan.FromMilliseconds(600);
+    const int Beats = 2; // tail beats per lap
+
+    static readonly string[] Parts = ["OrcaBody", "OrcaPec", "OrcaSaddle", "OrcaWhite"];
+
+    // Every path of the art, with the swim frames of the geometry it draws.
+    (Path, Geometry[])[] SwimPaths()
+    {
+        IEnumerable<Path> All(DependencyObject d) => LogicalTreeHelper.GetChildren(d).OfType<DependencyObject>()
+            .SelectMany(c => c is Path p ? [p] : All(c));
+        return All(Art)
+            .Select(p => (p, part: Parts.FirstOrDefault(k => ReferenceEquals(p.Data, Resources[k]))))
+            .Where(x => x.part != null)
+            .Select(x => (x.p, ((Array)Resources[x.part + "Swim"]).Cast<Geometry>().ToArray()))
+            .ToArray();
+    }
+
+    readonly (Path, Geometry[])[] _swim;
 
     void ApplyBadge()
     {

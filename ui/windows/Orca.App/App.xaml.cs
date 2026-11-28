@@ -26,12 +26,14 @@ public partial class App : Application
         void RaiseIcon() { icon.Topmost = false; icon.Topmost = true; } // keeps the orca on the panel's corner
         void Open(PanelView v)
         {
+            if (!panel.IsOpen) icon.Art.Spin();
             panel.ShowView(v);
             panel.ShowAt(new Rect(icon.Left, icon.Top, icon.Width, icon.Height));
             RaiseIcon();
         }
+        panel.Folding += () => icon.Art.Spin();
         panel.Activated += (_, _) => RaiseIcon(); // activation (e.g. after the folder picker) lifts the panel over the icon
-        // Pressing the icon deactivates the panel, which starts its 150 ms close before this preview runs,
+        // Pressing the icon deactivates the panel, which starts its close before this preview runs,
         // so "visible" at the press means it was open and the click should leave it closed.
         var openAtPress = false;
         icon.PreviewMouseLeftButtonDown += (_, _) => openAtPress = panel.IsVisible;

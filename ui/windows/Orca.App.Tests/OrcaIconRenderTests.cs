@@ -21,6 +21,19 @@ public class OrcaIconRenderTests
     }
 
     [Fact]
+    public void EveryArtPathHasSwimFramesAroundTheRing() => Sta(() =>
+    {
+        var icon = new OrcaIcon();
+        Assert.Equal(7, icon.SwimPathCount); // body x4 (two rim copies, fill, outline), fin, saddle, white
+        foreach (var k in new[] { "OrcaBody", "OrcaPec", "OrcaSaddle", "OrcaWhite" })
+            Assert.Equal(12, ((Array)icon.Resources[k + "Swim"]).Length);
+        var b = (Rect)icon.Resources["OrcaBounds"];
+        Assert.Equal(0, b.X + b.Width / 2, 2); // centred on the bend's centre, so the lap rotates about it
+        Assert.Equal(0, b.Y + b.Height / 2, 2);
+        icon.Spin(); // starts without throwing
+    });
+
+    [Fact]
     public void RendersIdleOrca() => Sta(() =>
     {
         var icon = new OrcaIcon { Width = 140, Height = 140, State = IconState.Idle };

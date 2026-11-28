@@ -80,8 +80,11 @@ public partial class PanelWindow : Window
         Activate();
         FocusView();
         if (wasOpen) return;
-        Animate(0, 1, 0.96, 1, null);
+        Animate(true, null);
     }
+
+    // Raised when the panel starts folding back into the orca, so the orca can swim its lap.
+    public event Action? Folding;
 
     public void ClosePanel()
     {
@@ -89,7 +92,8 @@ public partial class PanelWindow : Window
         _closing = true;
         _start.Cancel();
         if (Host.Content == _start) ShowView(PanelView.List); // leaving Start cancels and returns to the list
-        Animate(1, 0, 1, 0.96, () => { if (_closing) Hide(); });
+        Folding?.Invoke();
+        Animate(false, () => { if (_closing) Hide(); });
     }
 
     public void ShowView(PanelView v)
@@ -140,12 +144,18 @@ public partial class PanelWindow : Window
                 (_icon.Y + _icon.Height / 2 - r.Y) / r.Height);
     }
 
-    void Animate(double fromOpacity, double toOpacity, double fromScale, double toScale, Action? done)
+    // Unfolds out of the orca, or folds back into it, during the whole of its lap.
+    // The panel scales about the icon's centre; opacity only covers the tiny first (or last) part.
+    void Animate(bool open, Action? done)
     {
-        var fade = new DoubleAnimation(fromOpacity, toOpacity, Fast);
+        var lap = OrcaIcon.SpinTime;
+        var fade = new DoubleAnimation(open ? 0 : 1, open ? 1 : 0, lap * 0.2) { BeginTime = open ? TimeSpan.Zero : lap * 0.8 };
         if (done != null) fade.Completed += (_, _) => done();
         Root.BeginAnimation(OpacityProperty, fade);
-        var scale = new DoubleAnimation(fromScale, toScale, Fast) { EasingFunction = new CubicEase() };
+        var scale = new DoubleAnimation(open ? 0.1 : 1, open ? 1 : 0.1, lap)
+        {
+            EasingFunction = new CubicEase { EasingMode = open ? EasingMode.EaseOut : EasingMode.EaseIn },
+        };
         Zoom.BeginAnimation(ScaleTransform.ScaleXProperty, scale);
         Zoom.BeginAnimation(ScaleTransform.ScaleYProperty, scale);
     }

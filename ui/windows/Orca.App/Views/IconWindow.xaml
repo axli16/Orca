@@ -12,5 +12,9 @@
             <MenuItem Header="Quit Orca" Click="OnQuit"/>
         </ContextMenu>
     </Window.ContextMenu>
-    <v:OrcaIcon x:Name="Art"/>
+    <Grid>
+        <!-- Nearly invisible disc: the whole ring takes clicks, not only the orca's pixels. -->
+        <Ellipse Fill="#01000000"/>
+        <v:OrcaIcon x:Name="Art"/>
+    </Grid>
 </Window>

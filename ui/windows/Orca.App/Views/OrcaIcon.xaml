@@ -26,6 +26,7 @@
         <Viewbox x:Name="Swim" RenderTransformOrigin="0.5,0.5">
             <Viewbox.RenderTransform>
                 <TransformGroup>
+                    <RotateTransform x:Name="SpinRotate"/>
                     <RotateTransform x:Name="BobRotate"/>
                     <TranslateTransform x:Name="BobMove"/>
                 </TransformGroup>
