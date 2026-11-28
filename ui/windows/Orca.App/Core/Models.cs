@@ -24,6 +24,7 @@ public class OrcaSettings
     [JsonPropertyName("project_folders")] public Dictionary<string, string> ProjectFolders { get; set; } = new();
     [JsonPropertyName("ollama_url")] public string OllamaUrl { get; set; } = "";
     [JsonPropertyName("ollama_model")] public string OllamaModel { get; set; } = "";
+    [JsonPropertyName("llm_backend")] public string LlmBackend { get; set; } = "";
     [JsonPropertyName("default_mode")] public string DefaultMode { get; set; } = "ask";
     [JsonPropertyName("skip_mode_picker")] public bool SkipModePicker { get; set; }
     [JsonPropertyName("auto_allowed_tools")] public List<string> AutoAllowedTools { get; set; } = new();

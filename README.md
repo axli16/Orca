@@ -15,7 +15,7 @@ Design: [docs/superpowers/specs/2026-11-25-orca-design.md](docs/superpowers/spec
 - Go 1.27.4 or later, to build.
 - [Claude Code](https://claude.com/claude-code) CLI on `PATH`, logged in with your subscription. Orca does not use an API key.
 - Git, if the vault is a git repo and you want orcad to sync its `Tasks.md` edits.
-- [Ollama](https://ollama.com) with a model pulled, for building prompts and pulling tasks out of session logs. The default points at `http://100.93.71.27:11434` with `gemma4:e4b`.
+- Prompts and tasks pulled out of session logs come from the same Claude Code CLI on Haiku. Ollama support is disabled for now.
 - Windows Terminal (`wt.exe`), to open a running or finished session in a terminal.
 
 ## Build
@@ -73,6 +73,7 @@ Edit it with the daemon stopped. Fields:
 | `project_folders` | `{}` | Project name to working folder, for projects outside `repos_root` |
 | `ollama_url` | `http://100.93.71.27:11434` | Ollama server |
 | `ollama_model` | `gemma4:e4b` | Ollama model |
+| `llm_backend` | `claude` | Ignored for now: orcad always uses Claude (Claude Code subscription, Haiku, no tools). Ollama is disabled. |
 | `default_mode` | `ask` | `ask`: edits, commands and web access need your approval. `auto`: `acceptEdits` plus `auto_allowed_tools`; anything else still asks |
 | `skip_mode_picker` | `false` | Tells the UI to use `default_mode` without asking |
 | `auto_allowed_tools` | `["Read","Grep","Glob"]` | Tools allowed without a prompt in `auto` mode |
@@ -135,11 +136,11 @@ $r.ReadLine()
 $pipe.Dispose()
 ```
 
-To run a task, send `task.prompt` to get a prompt from Ollama, then `task.start` with that prompt and a mode. In `ask` mode, each tool use arrives as a `permission.requested` event; reply with `permission.answer`. Every op and event is in [docs/protocol.md](docs/protocol.md).
+To run a task, send `task.prompt` to get a prompt from Claude Haiku, then `task.start` with that prompt and a mode. In `ask` mode, each tool use arrives as a `permission.requested` event; reply with `permission.answer`. Every op and event is in [docs/protocol.md](docs/protocol.md).
 
 ## Troubleshooting
 
 - `needs folder` from `task.start`: the project has no folder under `repos_root` and no entry in `project_folders`. Send `project.setFolder`, then start again.
 - `sync.status` with `ok:false`: vault sync stopped, for example because a file you changed locally was also changed upstream. Commit or discard that change, then send `sync.resume`.
-- `task.prompt` is slow the first time: Ollama loads the model on first use (about 2 minutes on the default server). orcad waits up to 180 seconds.
+- `task.prompt` takes a few seconds (one Haiku call). orcad waits up to 180 seconds.
 - Headless sessions load your global `~/.claude/CLAUDE.md`, so any rules there also apply to the runs Orca starts.

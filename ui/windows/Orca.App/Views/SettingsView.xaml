@@ -13,6 +13,12 @@
             <Grid>
                 <StackPanel x:Name="Main" Margin="36,0,8,16" IsEnabled="False">
                     <StackPanel x:Name="Fields"/>
+                    <!-- Task model choice hidden while orcad uses Claude only -->
+                    <TextBlock Style="{StaticResource SectionLabel}" Text="T A S K   M O D E L" Visibility="Collapsed"/>
+                    <StackPanel Orientation="Horizontal" Visibility="Collapsed">
+                        <RadioButton x:Name="OllamaBackend" GroupName="LlmBackend" Content="Ollama" Style="{StaticResource SegButton}" AutomationProperties.Name="Task model Ollama"/>
+                        <RadioButton x:Name="ClaudeBackend" GroupName="LlmBackend" Content="Claude Haiku" Style="{StaticResource SegButton}" AutomationProperties.Name="Task model Claude Haiku"/>
+                    </StackPanel>
                     <TextBlock Style="{StaticResource SectionLabel}" Text="D E F A U L T   M O D E"/>
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="AskMode" GroupName="DefaultMode" Content="Ask" Style="{StaticResource SegButton}" AutomationProperties.Name="Default mode Ask"/>
@@ -24,7 +30,7 @@
                     <TextBox x:Name="AutoTools" Style="{StaticResource FieldBox}" AutomationProperties.Name="Auto allows"/>
                     <Button Style="{StaticResource LinkButton}" Content="Project folders &#8250;" HorizontalAlignment="Left" Margin="0,14,0,0"
                             Foreground="{StaticResource TextBody}" AutomationProperties.Name="Project folders" Click="OnProjectFolders"/>
-                    <TextBlock Text="Vault paths and Ollama apply after orcad restarts." Margin="0,14,0,0" TextWrapping="Wrap"
+                    <TextBlock Text="Vault paths and the task model apply after orcad restarts." Margin="0,14,0,0" TextWrapping="Wrap"
                                FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource MonoText}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
                         <Button Style="{StaticResource PlainButton}" Content="Cancel" AutomationProperties.Name="Cancel" Click="OnBack"/>

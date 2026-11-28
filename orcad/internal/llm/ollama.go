@@ -1,4 +1,4 @@
-// Package llm talks to a local Ollama server.
+// Package llm talks to a local Ollama server, or to Claude (Haiku) through the Claude Code CLI.
 package llm
 
 import (
@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"os/exec"
 	"strings"
 	"time"
 )
@@ -14,6 +16,8 @@ import (
 type Client struct {
 	URL, Model string
 	HTTP       *http.Client
+	Backend    string // "claude": use the Claude Code subscription (always Haiku); otherwise Ollama
+	ClaudePath string
 }
 
 type Extracted struct {
@@ -31,6 +35,9 @@ var defaultHTTP = &http.Client{Timeout: 60 * time.Second}
 
 // chat posts one system+user exchange and returns message.content.
 func (c *Client) chat(ctx context.Context, system, user string, format json.RawMessage) (string, error) {
+	if c.Backend == "claude" {
+		return c.claude(ctx, system, user, format)
+	}
 	req := map[string]any{
 		"model":  c.Model,
 		"stream": false,
@@ -85,7 +92,7 @@ func (c *Client) ExtractTasks(ctx context.Context, logText string, existing []st
 		Tasks []Extracted `json:"tasks"`
 	}
 	if err := json.Unmarshal([]byte(content), &parsed); err != nil {
-		return nil, fmt.Errorf("ollama: unparseable tasks: %w", err)
+		return nil, fmt.Errorf("llm: unparseable tasks: %w", err)
 	}
 	return parsed.Tasks, nil
 }
@@ -97,7 +104,48 @@ func (c *Client) BuildPrompt(ctx context.Context, taskText, projectStatus string
 	}
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return "", fmt.Errorf("ollama: empty prompt")
+		return "", fmt.Errorf("llm: empty prompt")
 	}
 	return content, nil
+}
+
+// claude runs one headless Claude Code turn on Haiku with no tools, MCP servers or
+// settings files, so the global CLAUDE.md ritual cannot run. The user text goes on
+// stdin (session logs can pass the Windows command-line limit).
+func (c *Client) claude(ctx context.Context, system, user string, format json.RawMessage) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 180*time.Second)
+	defer cancel()
+	args := []string{"-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
+		"--setting-sources", "", "--system-prompt", system, "--output-format", "json"}
+	if format != nil {
+		args = append(args, "--json-schema", string(format))
+	}
+	path := c.ClaudePath
+	if path == "" {
+		path = "claude"
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Dir = os.TempDir() // keep project CLAUDE.md files out
+	cmd.Stdin = strings.NewReader(user)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	b, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("claude: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	var out struct {
+		IsError    bool            `json:"is_error"`
+		Result     string          `json:"result"`
+		Structured json.RawMessage `json:"structured_output"`
+	}
+	if err := json.Unmarshal(b, &out); err != nil {
+		return "", fmt.Errorf("claude: bad response: %w", err)
+	}
+	if out.IsError {
+		return "", fmt.Errorf("claude: %s", out.Result)
+	}
+	if format != nil && len(out.Structured) > 0 && string(out.Structured) != "null" {
+		return string(out.Structured), nil
+	}
+	return out.Result, nil
 }

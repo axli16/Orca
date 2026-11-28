@@ -16,6 +16,7 @@ type Settings struct {
 	ProjectFolders   map[string]string `json:"project_folders"`
 	OllamaURL        string            `json:"ollama_url"`
 	OllamaModel      string            `json:"ollama_model"`
+	LLMBackend       string            `json:"llm_backend"` // "ollama" or "claude" (Claude Code subscription, Haiku)
 	DefaultMode      string            `json:"default_mode"` // "ask" or "auto"
 	SkipModePicker   bool              `json:"skip_mode_picker"`
 	AutoAllowedTools []string          `json:"auto_allowed_tools"`
@@ -32,6 +33,7 @@ func defaults() Settings {
 		ProjectFolders:   map[string]string{},
 		OllamaURL:        "http://100.93.71.27:11434",
 		OllamaModel:      "gemma4:e4b",
+		LLMBackend:       "claude",
 		DefaultMode:      "ask",
 		AutoAllowedTools: []string{"Read", "Grep", "Glob"},
 		GitSync:          true,

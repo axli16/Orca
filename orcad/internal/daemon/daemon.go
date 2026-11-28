@@ -75,7 +75,8 @@ func Run(ctx context.Context, s config.Settings, dir string) error {
 		l.Close()
 		return err
 	}
-	lc := &llm.Client{URL: s.OllamaURL, Model: s.OllamaModel, HTTP: &http.Client{Timeout: 180 * time.Second}}
+	lc := &llm.Client{URL: s.OllamaURL, Model: s.OllamaModel, HTTP: &http.Client{Timeout: 180 * time.Second},
+		Backend: "claude", ClaudePath: s.ClaudePath} // shortcut: Ollama disabled for now, use s.LLMBackend to bring it back
 	return run(ctx, s, dir, l, deps{llm: lc, self: self})
 }
 
@@ -368,6 +369,9 @@ func (d *daemon) handle(op string, raw json.RawMessage) (any, error) {
 		}
 		if m := a.Settings.DefaultMode; m != "ask" && m != "auto" {
 			return nil, fmt.Errorf("bad default_mode %q", m)
+		}
+		if b := a.Settings.LLMBackend; b != "" && b != "ollama" && b != "claude" {
+			return nil, fmt.Errorf("bad llm_backend %q", b)
 		}
 		d.mu.Lock()
 		defer d.mu.Unlock()

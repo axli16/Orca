@@ -88,6 +88,7 @@ Settings (snake_case tags):
 | Field | Type |
 |---|---|
 | `vault_path`, `sessions_dir`, `projects_dir`, `repos_root`, `ollama_url`, `ollama_model`, `claude_path` | string |
+| `llm_backend` | string: `ollama` or `claude` (default). Ignored for now: orcad always uses Claude (Claude Code CLI on Haiku) |
 | `project_folders` | object, project name to folder |
 | `default_mode` | `"ask"` or `"auto"` |
 | `skip_mode_picker`, `git_sync` | bool |
@@ -209,7 +210,7 @@ Args: none. Result: Settings.
 
 ### settings.set
 
-Args: `{settings}` (a full Settings object; it replaces the current settings, it is not merged). Call `settings.get` immediately before `settings.set` and change only the fields the user edited: a `project_folders` mapping saved by `project.setFolder` in between would otherwise be lost. `default_mode` must be `ask` or `auto`. The daemon saves and applies it. `vault_path`, `sessions_dir`, `projects_dir`, `ollama_url` and `ollama_model` take effect after a daemon restart.
+Args: `{settings}` (a full Settings object; it replaces the current settings, it is not merged). Call `settings.get` immediately before `settings.set` and change only the fields the user edited: a `project_folders` mapping saved by `project.setFolder` in between would otherwise be lost. `default_mode` must be `ask` or `auto`; `llm_backend` must be empty, `ollama` or `claude`. The daemon saves and applies it. `vault_path`, `sessions_dir`, `projects_dir`, `ollama_url`, `ollama_model` and `llm_backend` take effect after a daemon restart.
 
 ```
 {"id":12,"op":"settings.set","args":{"settings":{"vault_path":"C:\\Users\\andre\\GitHub\\Odin","sessions_dir":"20_Memory/Sessions","projects_dir":"10_Projects","repos_root":"C:\\Users\\andre\\GitHub","project_folders":{},"ollama_url":"http://100.93.71.27:11434","ollama_model":"gemma4:e4b","default_mode":"auto","skip_mode_picker":false,"auto_allowed_tools":["Read","Grep","Glob"],"git_sync":true,"claude_path":"claude"}}}

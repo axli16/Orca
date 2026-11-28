@@ -46,9 +46,10 @@ public class SettingsMergeTests
     {
         var orig = new OrcaSettings { OllamaModel = "m1" };
         var fresh = new OrcaSettings { OllamaModel = "m2", AutoAllowedTools = { "Read" } };
-        var ed = orig.Clone(); ed.GitSync = true;
+        var ed = orig.Clone(); ed.GitSync = true; ed.LlmBackend = "claude";
         var r = SettingsMerge.ApplyEdits(fresh, orig, ed);
         Assert.Equal("m2", r.OllamaModel);
+        Assert.Equal("claude", r.LlmBackend);
         Assert.Equal(new[] { "Read" }, r.AutoAllowedTools);
         Assert.True(r.GitSync);
     }

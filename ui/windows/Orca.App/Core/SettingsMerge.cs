@@ -12,6 +12,7 @@ public static class SettingsMerge
         if (edited.ReposRoot != original.ReposRoot) r.ReposRoot = edited.ReposRoot;
         if (edited.OllamaUrl != original.OllamaUrl) r.OllamaUrl = edited.OllamaUrl;
         if (edited.OllamaModel != original.OllamaModel) r.OllamaModel = edited.OllamaModel;
+        if (edited.LlmBackend != original.LlmBackend) r.LlmBackend = edited.LlmBackend;
         if (edited.DefaultMode != original.DefaultMode) r.DefaultMode = edited.DefaultMode;
         if (edited.SkipModePicker != original.SkipModePicker) r.SkipModePicker = edited.SkipModePicker;
         if (edited.GitSync != original.GitSync) r.GitSync = edited.GitSync;

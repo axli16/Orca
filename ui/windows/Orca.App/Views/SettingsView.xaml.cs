@@ -26,8 +26,7 @@ public partial class SettingsView : UserControl
         Field("vault", "Vault", folder: true);
         Field("repos", "Repos folder", folder: true);
         Field("claude", "Claude path", folder: false);
-        Field("url", "Ollama URL");
-        Field("model", "Ollama model");
+        // Ollama URL and model are hidden while orcad uses Claude only.
     }
 
     public void SetIconOnRight(bool right) =>
@@ -77,8 +76,7 @@ public partial class SettingsView : UserControl
             Show("vault", s.VaultPath);
             Show("repos", s.ReposRoot);
             Show("claude", s.ClaudePath);
-            Show("url", s.OllamaUrl);
-            Show("model", s.OllamaModel);
+            (s.LlmBackend == "claude" ? ClaudeBackend : OllamaBackend).IsChecked = true;
             (s.DefaultMode == "auto" ? AutoMode : AskMode).IsChecked = true;
             SkipPicker.IsChecked = s.SkipModePicker;
             GitSync.IsChecked = s.GitSync;
@@ -113,8 +111,8 @@ public partial class SettingsView : UserControl
             if (Changed("vault")) s.VaultPath = _text["vault"].Text.Trim();
             if (Changed("repos")) s.ReposRoot = _text["repos"].Text.Trim();
             if (Changed("claude")) s.ClaudePath = _text["claude"].Text.Trim();
-            if (Changed("url")) s.OllamaUrl = _text["url"].Text.Trim();
-            if (Changed("model")) s.OllamaModel = _text["model"].Text.Trim();
+            var backend = ClaudeBackend.IsChecked == true ? "claude" : "ollama";
+            if (backend != (_original.LlmBackend == "claude" ? "claude" : "ollama")) s.LlmBackend = backend; // untouched keeps the original value
             s.DefaultMode = AutoMode.IsChecked == true ? "auto" : "ask";
             s.SkipModePicker = SkipPicker.IsChecked == true;
             s.GitSync = GitSync.IsChecked == true;
