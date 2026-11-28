@@ -15,6 +15,7 @@ public partial class IconWindow : Window
 
     public event Action? TogglePanel;
     public event Action? SettingsRequested;
+    public event Action? Moved; // a drag ended away from where it started
 
     public TaskActions Actions { get; }
 
@@ -33,6 +34,7 @@ public partial class IconWindow : Window
             var wa = SystemParameters.WorkArea;
             var saved = UiSettings.Load(UiSettings.DefaultPath);
             MoveInside(saved is { } s ? new Point(s.X, s.Y) : new Point(wa.Right - 24 - Width, wa.Top + 24));
+            Art.Face(saved?.FacingLeft == true, animate: false);
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         Closed += (_, _) => SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
@@ -66,15 +68,64 @@ public partial class IconWindow : Window
         Art.Badge = badge;
     }
 
-    // DragMove runs a modal move loop until the button is released, so the move is known when it returns.
+    // A press captures the mouse instead of DragMove, so the window can be placed with the mouth on the cursor.
+    bool _pressed, _swimming;
+    Point _down, _last;
+    Vector _velocity;
+    double _splashRun;
+
+    Point CursorAt(MouseEventArgs e)
+    {
+        var s = PointToScreen(e.GetPosition(this));
+        var dpi = VisualTreeHelper.GetDpi(this); // same single-DPI shortcut as MoveInside
+        return new Point(s.X / dpi.DpiScaleX, s.Y / dpi.DpiScaleY);
+    }
+
     void OnLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        var down = new Point(Left, Top);
-        try { DragMove(); }
-        catch (InvalidOperationException) { } // button already released: a click
-        var up = new Point(Left, Top);
-        if (Placement.IsClick(down, up)) { TogglePanel?.Invoke(); return; }
-        try { new UiSettings(Left, Top).Save(UiSettings.DefaultPath); }
+        _down = _last = CursorAt(e);
+        (_velocity, _swimming, _splashRun) = (default, false, 0);
+        _pressed = CaptureMouse();
+    }
+
+    // Past the click slop the orca swims along the drag, its mouth on the cursor.
+    void OnMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_pressed) return;
+        var c = CursorAt(e);
+        _swimming |= !Placement.IsClick(_down, c);
+        if (!_swimming) return;
+        var step = c - _last;
+        _last = c;
+        _velocity = _velocity * 0.6 + step * 0.4; // smoothed, so one jittery step does not turn it
+        Art.SwimAlong(_velocity);
+        if ((_splashRun += step.Length) > 10) { _splashRun = 0; Art.Splash(); }
+        var mouth = Art.Mouth;
+        Left = c.X - mouth.X;
+        Top = c.Y - mouth.Y;
+    }
+
+    void OnLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_pressed) return;
+        var click = !_swimming;
+        EndPress();
+        ReleaseMouseCapture();
+        if (click) TogglePanel?.Invoke();
+    }
+
+    // Capture taken away mid-drag (e.g. Alt+Tab) ends the drag where it is; it is never a click.
+    void OnLostMouseCapture(object sender, MouseEventArgs e) => EndPress();
+
+    void EndPress()
+    {
+        if (!_pressed) return;
+        _pressed = false;
+        Art.SwimEnd();
+        if (!_swimming) return;
+        MoveInside(new Point(Left, Top)); // the mouth can drag the window past a screen edge
+        Moved?.Invoke();
+        try { new UiSettings(Left, Top, Art.FacingLeft).Save(UiSettings.DefaultPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // position is only a nicety
     }
 

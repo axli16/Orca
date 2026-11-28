@@ -43,6 +43,10 @@ public class PlacementTests
             Assert.Null(UiSettings.Load(path));
             new UiSettings(12.5, -40).Save(path);
             Assert.Equal(new UiSettings(12.5, -40), UiSettings.Load(path));
+            new UiSettings(1, 2, FacingLeft: true).Save(path);
+            Assert.True(UiSettings.Load(path)!.FacingLeft);
+            File.WriteAllText(path, "{\"X\":1,\"Y\":2}"); // older file without facing
+            Assert.Equal(new UiSettings(1, 2), UiSettings.Load(path));
             File.WriteAllText(path, "{not json");
             Assert.Null(UiSettings.Load(path));
         }

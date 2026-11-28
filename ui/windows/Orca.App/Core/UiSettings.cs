@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Orca.App.Core;
 
 // UI-owned settings, kept apart from orcad's settings.json.
-public sealed record UiSettings(double X, double Y)
+public sealed record UiSettings(double X, double Y, bool FacingLeft = false)
 {
     public static string DefaultPath { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Orca", "ui.json");

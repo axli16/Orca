@@ -33,11 +33,16 @@ public partial class App : Application
         }
         panel.Folding += () => icon.Art.Spin();
         panel.Activated += (_, _) => RaiseIcon(); // activation (e.g. after the folder picker) lifts the panel over the icon
-        // Pressing the icon deactivates the panel, which starts its close before this preview runs,
-        // so "visible" at the press means it was open and the click should leave it closed.
+        // Pressing the icon deactivates the panel before this preview runs. The panel stays open
+        // (PressOnIcon), so a click closes it here and a drag carries it along.
+        // shortcut: any deactivation with the cursor over the orca keeps the panel (e.g. Alt+Tab while hovering), fine for now.
+        panel.PressOnIcon = () => icon.IsMouseOver;
         var openAtPress = false;
         icon.PreviewMouseLeftButtonDown += (_, _) => openAtPress = panel.IsVisible;
+        icon.PreviewMouseRightButtonDown += (_, _) => panel.ClosePanel(); // the context menu used to close it by deactivation
         icon.TogglePanel += () => { if (openAtPress) panel.ClosePanel(); else Open(PanelView.List); };
+        icon.LocationChanged += (_, _) => panel.Follow(new Rect(icon.Left, icon.Top, icon.Width, icon.Height));
+        icon.Moved += () => { if (panel.IsOpen) { panel.Activate(); RaiseIcon(); } };
         icon.SettingsRequested += () => Open(PanelView.Settings);
         client.ConnectionChanged += up => { if (up) _ = StateTasks.ConnectAsync(state, TimeSpan.FromSeconds(2)); else state.OnDisconnected(); };
         client.EventReceived += (name, data) => _ = StateTasks.ObserveAsync(state, state.OnEventAsync(name, data));

@@ -43,7 +43,7 @@ public partial class PanelWindow : Window
         _start.Back += () => ShowView(PanelView.List);
         _settings.Back += () => ShowView(PanelView.List);
         Host.Content = _list;
-        Deactivated += (_, _) => { if (!_inDialog) ClosePanel(); };
+        Deactivated += (_, _) => { if (!_inDialog && !PressOnIcon()) ClosePanel(); };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; ClosePanel(); } };
         SizeChanged += (_, _) => { if (IsVisible) Place(); };
     }
@@ -61,7 +61,19 @@ public partial class PanelWindow : Window
 
     public bool IsOpen => IsVisible && !_closing;
 
-    public void ShowAt(Rect iconRect)
+    // Set by the app. A press on the orca deactivates the panel; it stays open so a drag can carry it.
+    // The orca's click then closes it; a drag ends by activating it again.
+    public Func<bool> PressOnIcon { get; set; } = () => false;
+
+    // Keeps the open panel on the orca while it is dragged.
+    public void Follow(Rect iconRect)
+    {
+        if (!IsOpen) return;
+        SetIcon(iconRect);
+        Place();
+    }
+
+    void SetIcon(Rect iconRect)
     {
         _icon = iconRect;
         var dpi = VisualTreeHelper.GetDpi(this);
@@ -70,7 +82,11 @@ public partial class PanelWindow : Window
             .Select(m => new Rect(m.Work.X / dpi.DpiScaleX, m.Work.Y / dpi.DpiScaleY, m.Work.Width / dpi.DpiScaleX, m.Work.Height / dpi.DpiScaleY))
             .Where(a => a.Contains(c)).DefaultIfEmpty(SystemParameters.WorkArea).First();
         Card.MaxHeight = _area.Height * 0.7;
+    }
 
+    public void ShowAt(Rect iconRect)
+    {
+        SetIcon(iconRect);
         var wasOpen = IsOpen;
         _closing = false;
         Place();

@@ -27,8 +27,11 @@
             <Viewbox.RenderTransform>
                 <TransformGroup>
                     <RotateTransform x:Name="SpinRotate"/>
+                    <RotateTransform x:Name="Heading"/>
                     <RotateTransform x:Name="BobRotate"/>
                     <TranslateTransform x:Name="BobMove"/>
+                    <!-- Last, so a mirrored orca also laps the other way round -->
+                    <ScaleTransform x:Name="Mirror"/>
                 </TransformGroup>
             </Viewbox.RenderTransform>
             <!-- Sized to OrcaBounds in code. The cache keeps the bob from re-rendering the blurs. -->
@@ -67,6 +70,8 @@
                 </Canvas>
             </Canvas>
         </Viewbox>
+        <!-- Water droplets thrown off the tail while dragged -->
+        <Canvas x:Name="Drops" IsHitTestVisible="False"/>
         <Rectangle x:Name="Wake" Height="2" RadiusX="1" RadiusY="1" Margin="3,0,3,1" VerticalAlignment="Bottom" Visibility="Collapsed">
             <Rectangle.Fill>
                 <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">

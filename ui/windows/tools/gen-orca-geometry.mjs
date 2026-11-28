@@ -33,6 +33,10 @@ function polys(d) {
   return out;
 }
 const f2 = v => v.toFixed(2);
+// Drag swim: the straight orca, centred on (0,0) like the ring, with the same tail wave.
+const flatPt = ([x, y], beat) => [x - MIDX, y + wave(x, beat) - MIDY];
+const flat = (d, beat) => polys(d).map(({ pts, closed }) => 'M' + pts.map(p => flatPt(p, beat).map(f2).join(',')).join(' L') + (closed ? ' Z' : '')).join(' ');
+const MOUTH = [184, 64], TAIL = [7, 61]; // snout tip and fluke notch of the straight orca
 const bent = (d, beat) => polys(d).map(({ pts, closed }) => 'M' + pts.map(p => warp(p, beat).map(f2).join(',')).join(' L') + (closed ? ' Z' : '')).join(' ');
 
 // Square bounds of the whole ring the orca swims, centred on the bend's centre (0,0), padded by 8.
@@ -49,6 +53,11 @@ ${Object.entries(keys).map(([k, name]) => `    <PathGeometry x:Key="${name}" Fig
 ${Object.entries(keys).map(([k, name]) => `    <x:Array x:Key="${name}Swim" Type="PathGeometry">
 ${Array.from({ length: FRAMES }, (_, f) => `        <PathGeometry Figures="${bent(SRC[k], f / FRAMES)}"/>`).join('\n')}
     </x:Array>`).join('\n')}
+${Object.entries(keys).map(([k, name]) => `    <x:Array x:Key="${name}Drag" Type="PathGeometry">
+${Array.from({ length: FRAMES }, (_, f) => `        <PathGeometry Figures="${flat(SRC[k], f / FRAMES)}"/>`).join('\n')}
+    </x:Array>`).join('\n')}
+    <Point x:Key="OrcaMouth">${flatPt(MOUTH).map(f2).join(',')}</Point>
+    <Point x:Key="OrcaTail">${flatPt(TAIL).map(f2).join(',')}</Point>
     <Rect x:Key="OrcaBounds">${bounds}</Rect>
 </ResourceDictionary>
 `;

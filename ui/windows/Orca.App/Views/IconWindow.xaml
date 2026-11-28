@@ -5,7 +5,8 @@
         Title="Orca" Width="70" Height="70" ResizeMode="NoResize"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False"
-        MouseLeftButtonDown="OnLeftButtonDown">
+        MouseLeftButtonDown="OnLeftButtonDown" MouseMove="OnMouseMove" MouseLeftButtonUp="OnLeftButtonUp"
+        LostMouseCapture="OnLostMouseCapture">
     <Window.ContextMenu>
         <ContextMenu Style="{StaticResource PanelMenu}" ItemContainerStyle="{StaticResource PanelMenuItem}">
             <MenuItem Header="Settings" Click="OnSettings"/>
