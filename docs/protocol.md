@@ -156,7 +156,7 @@ Args: `{id, prompt, mode}` (`mode` is `ask` or `auto`). An empty `prompt` runs t
 
 ### task.open
 
-Args: `{id}`. Queued, running or waiting session: opens Windows Terminal with the `tail` view of its output (`wt.exe -d <dir> <orcad> tail <id>`). Finished or failed session: opens `wt.exe -d <dir> <claude> --resume <session-id>`. On macOS it fails with `not supported`.
+Args: `{id, minimized}` (`minimized` optional). Queued, running or waiting session: opens Windows Terminal with the `tail` view of its output (`wt.exe -d <dir> <orcad> tail <id>`). Finished or failed session: opens `wt.exe -d <dir> <claude> --resume <session-id>`. With `minimized` true the same command runs in a classic console window (`conhost.exe`) that starts minimized and does not take focus, because Windows Terminal ignores minimize requests; the UI uses this right after a start. On macOS it fails with `not supported`.
 
 ```
 {"id":7,"op":"task.open","args":{"id":"a1b2c3d4"}}

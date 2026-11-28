@@ -90,6 +90,7 @@ public class TaskActionsTests
         var (f, _, a) = await Make();
         Assert.True(await a.RunAsync(new TaskItem("a", "Tyr", "raw", "Active", false, "", "", null)).WaitAsync(T));
         Assert.Equal(new[] { "task.start", "task.open" }, f.Calls.Select(c => c.Op));
+        Assert.Equal("{\"id\":\"a\",\"minimized\":true}", f.Calls[1].Args); // opens in the background
         Assert.Equal("{\"id\":\"a\",\"prompt\":\"\",\"mode\":\"auto\"}", f.Calls[0].Args); // orcad picks the hidden prompt; settings default_mode
     }
 

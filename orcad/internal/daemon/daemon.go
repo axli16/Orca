@@ -263,19 +263,20 @@ func (d *daemon) scanAll() {
 }
 
 type args struct {
-	ID       string           `json:"id"`
-	Section  string           `json:"section"`
-	Done     bool             `json:"done"`
-	Prompt   string           `json:"prompt"`
-	Mode     string           `json:"mode"`
-	Project  string           `json:"project"`
-	Folder   string           `json:"folder"`
-	Allow    bool             `json:"allow"`
-	Message  string           `json:"message"`
-	TaskID   string           `json:"task_id"`
-	ToolName string           `json:"tool_name"`
-	Input    json.RawMessage  `json:"input"`
-	Settings *config.Settings `json:"settings"`
+	ID        string           `json:"id"`
+	Section   string           `json:"section"`
+	Done      bool             `json:"done"`
+	Prompt    string           `json:"prompt"`
+	Mode      string           `json:"mode"`
+	Project   string           `json:"project"`
+	Folder    string           `json:"folder"`
+	Allow     bool             `json:"allow"`
+	Message   string           `json:"message"`
+	TaskID    string           `json:"task_id"`
+	ToolName  string           `json:"tool_name"`
+	Input     json.RawMessage  `json:"input"`
+	Settings  *config.Settings `json:"settings"`
+	Minimized bool             `json:"minimized"`
 }
 
 type listedTask struct {
@@ -337,7 +338,7 @@ func (d *daemon) handle(op string, raw json.RawMessage) (any, error) {
 		}
 		return nil, err
 	case "task.open":
-		return nil, d.open(a.ID)
+		return nil, d.open(a.ID, a.Minimized)
 	case "project.setFolder":
 		if a.Project == "" || a.Folder == "" {
 			return nil, errors.New("project and folder required")
@@ -435,7 +436,8 @@ func (d *daemon) start(id, prompt, mode string) error {
 	return nil
 }
 
-func (d *daemon) open(id string) error {
+// open shows a task's session in a terminal; minimized opens it in the background without taking focus.
+func (d *daemon) open(id string, minimized bool) error {
 	if runtime.GOOS != "windows" {
 		return errors.New("not supported")
 	}
@@ -451,7 +453,11 @@ func (d *daemon) open(id string) error {
 		}
 		s = session.Session{TaskID: id, Dir: dir, SessionID: t.SessionID, State: session.Finished}
 	}
-	return exec.Command("wt.exe", openArgs(d.self, d.settings().ClaudePath, s)...).Start()
+	args := openArgs(d.self, d.settings().ClaudePath, s)
+	if minimized {
+		return startMinimized(args[1], args[2:]...) // args[0:2] is wt's "-d <dir>"
+	}
+	return exec.Command("wt.exe", args...).Start()
 }
 
 // openArgs is the wt.exe command line: the tail view while a session is live, claude --resume after.
