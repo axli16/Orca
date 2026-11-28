@@ -113,7 +113,7 @@ Needs you wins over Running. Storyboards start only on entering a state and stop
 
 - A separate borderless, topmost tool window, 330 DIP wide. Its height fits the content, up to 70% of the work area, then the list scrolls.
 - The panel opens with its top-left corner under the icon, so the orca sits on the panel's corner as in the mockup. If there is no room to the right or below, it flips to the other side (my call).
-- It closes on deactivation (click away) and on Esc. Opening it moves keyboard focus into it.
+- It closes only on a click on the orca, or on Esc; clicking elsewhere leaves it open (Andrew, 2026-11-27). Opening it moves keyboard focus into it.
 - No blur behind the panel (user decision). Windows gives a real acrylic backdrop only to a non-layered window, which forces small DWM corners (about 8 px), the DWM shadow and no window open animation. Instead the panel is a transparent (layered) WPF window that draws its own 18 px corners, deep shadow and open animation, filled with the near-opaque panel fill.
 - Open and close: a 150 ms fade plus scale from 0.96, anchored at the icon (my call).
 

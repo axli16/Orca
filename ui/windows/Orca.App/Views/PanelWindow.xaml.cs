@@ -21,7 +21,7 @@ public partial class PanelWindow : Window
     readonly StartView _start;
     readonly SettingsView _settings;
     Rect _icon, _area;
-    bool _closing, _inDialog;
+    bool _closing;
 
     public PanelWindow(AppState state, TaskActions actions)
     {
@@ -43,7 +43,6 @@ public partial class PanelWindow : Window
         _start.Back += () => ShowView(PanelView.List);
         _settings.Back += () => ShowView(PanelView.List);
         Host.Content = _list;
-        Deactivated += (_, _) => { if (!_inDialog && !PressOnIcon()) ClosePanel(); };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; ClosePanel(); } };
         SizeChanged += (_, _) => { if (IsVisible) Place(); };
     }
@@ -60,10 +59,6 @@ public partial class PanelWindow : Window
     void OnErrorClick(object sender, MouseButtonEventArgs e) => _state.SetError(null);
 
     public bool IsOpen => IsVisible && !_closing;
-
-    // Set by the app. A press on the orca deactivates the panel; it stays open so a drag can carry it.
-    // The orca's click then closes it; a drag ends by activating it again.
-    public Func<bool> PressOnIcon { get; set; } = () => false;
 
     // Keeps the open panel on the orca while it is dragged.
     public void Follow(Rect iconRect)
@@ -131,17 +126,9 @@ public partial class PanelWindow : Window
         else ((UIElement)Host.Content).MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
-    // Keeps the panel open while a modal picker owns the focus.
-    internal string? PickFolder() => Pick(() => { var d = new OpenFolderDialog(); return d.ShowDialog(this) == true ? d.FolderName : null; });
+    internal string? PickFolder() { var d = new OpenFolderDialog(); return d.ShowDialog(this) == true ? d.FolderName : null; }
 
-    internal string? PickFile() => Pick(() => { var d = new OpenFileDialog(); return d.ShowDialog(this) == true ? d.FileName : null; });
-
-    string? Pick(Func<string?> show)
-    {
-        _inDialog = true;
-        try { return show(); }
-        finally { _inDialog = false; }
-    }
+    internal string? PickFile() { var d = new OpenFileDialog(); return d.ShowDialog(this) == true ? d.FileName : null; }
 
     void Place()
     {
