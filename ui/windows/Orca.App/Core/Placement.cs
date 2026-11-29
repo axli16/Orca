@@ -17,14 +17,23 @@ public static class Placement
         return Clamp(rect, area).TopLeft;
     }
 
+    // The icon is 70 DIP on a 1080p screen's work area (1040 tall) and keeps that share of any other work area's height.
+    public static double IconSize(Rect workArea) => Math.Round(70 * workArea.Height / 1040);
+
+    // The work area holding p, else the nearest by centre distance.
+    public static Rect AreaAt(Point p, IReadOnlyList<Rect> workAreas) =>
+        workAreas.FirstOrDefault(a => a.Contains(p), workAreas.MinBy(a => (new Point(a.X + a.Width / 2, a.Y + a.Height / 2) - p).LengthSquared));
+
     // The visible panel sits below-right of the icon so the orca overlaps its top-left corner
     // (mockup: slot at -10,-4, panel 40 below the slot top); it flips when there is no room.
+    // Offsets are for the 70 DIP icon and scale with it.
     public static Rect PlacePanel(Rect icon, Size panel, Rect workArea)
     {
-        var left = icon.Left + 10;
-        if (left + panel.Width > workArea.Right) left = icon.Right - 10 - panel.Width;
-        var top = icon.Top + 44;
-        if (top + panel.Height > workArea.Bottom) top = icon.Bottom - 44 - panel.Height;
+        var k = icon.Height / 70;
+        var left = icon.Left + 10 * k;
+        if (left + panel.Width > workArea.Right) left = icon.Right - 10 * k - panel.Width;
+        var top = icon.Top + 44 * k;
+        if (top + panel.Height > workArea.Bottom) top = icon.Bottom - 44 * k - panel.Height;
         return Clamp(new Rect(left, top, panel.Width, panel.Height), workArea);
     }
 

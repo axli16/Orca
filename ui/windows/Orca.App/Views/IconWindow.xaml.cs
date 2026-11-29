@@ -34,6 +34,7 @@ public partial class IconWindow : Window
             var wa = SystemParameters.WorkArea;
             var saved = UiSettings.Load(UiSettings.DefaultPath);
             MoveInside(saved is { } s ? new Point(s.X, s.Y) : new Point(wa.Right - 24 - Width, wa.Top + 24));
+            FitToScreen();
             Art.Face(saved?.FacingLeft == true, animate: false);
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -43,19 +44,42 @@ public partial class IconWindow : Window
     }
 
     void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
-        Dispatcher.BeginInvoke(() => MoveInside(new Point(Left, Top)));
+        Dispatcher.BeginInvoke(() => { MoveInside(new Point(Left, Top)); FitToScreen(); });
+
+    // Moving onto a monitor with other display scaling changes how many DIPs its work area holds.
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (!_pressed) Dispatcher.BeginInvoke(FitToScreen); // a drag refits when it ends
+    }
 
     // shortcut: every monitor is converted with this window's DPI; mixed-DPI setups can be off near
     // monitor edges until WPF rescales the window. Upgrade to per-monitor GetDpiForMonitor if it bites.
-    void MoveInside(Point p)
+    List<Rect> WorkAreas()
     {
         var dpi = VisualTreeHelper.GetDpi(this);
-        var areas = NativeMethods.WorkAreas()
+        return NativeMethods.WorkAreas()
             .Select(m => new Rect(m.Work.X / dpi.DpiScaleX, m.Work.Y / dpi.DpiScaleY, m.Work.Width / dpi.DpiScaleX, m.Work.Height / dpi.DpiScaleY))
             .ToList();
-        var to = Placement.ClampToWorkArea(p, new Size(Width, Height), areas);
+    }
+
+    void MoveInside(Point p)
+    {
+        var to = Placement.ClampToWorkArea(p, new Size(Width, Height), WorkAreas());
         Left = to.X;
         Top = to.Y;
+    }
+
+    // Sizes the icon to the screen under its centre, keeping that centre where it is.
+    void FitToScreen()
+    {
+        var areas = WorkAreas();
+        if (areas.Count == 0) return;
+        var c = new Point(Left + Width / 2, Top + Height / 2);
+        var size = Placement.IconSize(Placement.AreaAt(c, areas));
+        if (size == Width && size == Height) return;
+        Width = Height = size;
+        MoveInside(new Point(c.X - size / 2, c.Y - size / 2));
     }
 
     void UpdateIcon()
@@ -124,6 +148,7 @@ public partial class IconWindow : Window
         Art.SwimEnd();
         if (!_swimming) return;
         MoveInside(new Point(Left, Top)); // the mouth can drag the window past a screen edge
+        FitToScreen(); // it may now be on another screen
         Moved?.Invoke();
         try { new UiSettings(Left, Top, Art.FacingLeft).Save(UiSettings.DefaultPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // position is only a nicety

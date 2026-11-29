@@ -22,7 +22,17 @@ public class PlacementTests
         Assert.Equal(new Point(1850, 100), Placement.ClampToWorkArea(new Point(1880, 100), Icon, [A, B]));
     }
 
+    [Fact] public void IconIs70On1080p() => Assert.Equal(70, Placement.IconSize(A));
+    [Fact] public void IconScalesWithScreenHeight() => Assert.Equal(140, Placement.IconSize(new Rect(0, 0, 3840, 2080)));
+    [Fact] public void AreaAtPicksHolderElseNearest()
+    {
+        Assert.Equal(B, Placement.AreaAt(new Point(2500, 300), [A, B]));
+        Assert.Equal(B, Placement.AreaAt(new Point(1990, 300), [A, B]));
+    }
+
     static readonly Size Panel = new(330, 400);
+    [Fact] public void PanelOffsetsScaleWithIcon() =>
+        Assert.Equal(new Rect(120, 188, 330, 400), Placement.PlacePanel(new Rect(100, 100, 140, 140), Panel, A));
     static Rect IconAt(double x, double y) => new(x, y, 70, 70);
 
     [Fact] public void PanelBelowRight() => Assert.Equal(new Rect(110, 144, 330, 400), Placement.PlacePanel(IconAt(100, 100), Panel, A));
