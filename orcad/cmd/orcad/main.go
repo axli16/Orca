@@ -71,9 +71,11 @@ func tail(taskID string) error {
 		return err
 	}
 	if err := daemon.Tail(filepath.Join(dir, "sessions", taskID+".jsonl"), os.Stdout); err != nil {
-		return err
+		// Hold the window open only on failure, so the error can be read.
+		fmt.Fprintln(os.Stderr, "orcad:", err)
+		fmt.Println("Press Enter to close")
+		bufio.NewReader(os.Stdin).ReadString('\n')
+		os.Exit(1)
 	}
-	fmt.Println("Press Enter to close")
-	bufio.NewReader(os.Stdin).ReadString('\n')
 	return nil
 }
